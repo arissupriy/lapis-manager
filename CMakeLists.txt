@@ -31,7 +31,7 @@ add_executable(${PROJECT_NAME}
     src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
     src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp
-    src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp
+    src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp src/app_details_dialog.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

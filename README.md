@@ -47,7 +47,15 @@ Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bay
 
 **Monitor Runtime** membaca cgroup v2 milik `lapis-android.service`. CPU ditampilkan dalam jumlah inti yang terpakai, RAM berdasarkan `memory.current`, dan I/O berdasarkan perubahan penghitung perangkat yang dicatat cgroup. Riwayat hingga 10 menit disimpan dalam memori. Sampel diambil setiap detik ketika halaman Monitor dipilih dan dimulai dari baseline baru saat kembali ke halaman itu atau saat sesi berganti.
 
-Di tab **Aplikasi Aktif**, urutkan paket menurut CPU yang terukur dari proses anggota cgroup. Paket dikenali dari peta UID Android. UID bersama, sistem, dan proses yang belum terpetakan mendapat kelompok sendiri. **Detail** menampilkan cuplikan PID, CPU, dan RSS per proses. Pemindaian berjalan di thread latar sekitar dua detik sekali selama tab dipilih.
+Di tab **Aplikasi Aktif**, urutkan paket menurut CPU yang terukur dari proses anggota cgroup. Paket dikenali dari peta UID Android. UID bersama, sistem, dan proses yang belum terpetakan mendapat kelompok sendiri. Pemindaian berjalan di thread latar sekitar dua detik sekali selama tab dipilih.
+
+**Detail** menampilkan PID host, PID Android, CPU, dan RSS per proses. Dari detail paket, pilih **Buka aplikasi** atau **Izin aplikasi** untuk membuka halaman info paket di Android. Tab **Jendela Bayu** cocokkan ID Wayland paket dengan cuplikan daftar jendela dari layanan debug Bayu jika tersedia. Tab **Log** mengambil hingga 200 baris dari PID dan UID Android yang dipilih setelah otorisasi administrator.
+
+Untuk merekam peristiwa buka, tutup, dan hasil aksi dialog detail, tutup jendela Lapis Manager lalu jalankan dari terminal:
+
+```sh
+LAPIS_MANAGER_TRACE_FILE="$HOME/lapis-manager-detail.log" lapis-manager
+```
 
 Integrasi berikutnya mencakup preset aplikasi dan asosiasi MIME, tautan Android ke browser Linux, balasan notifikasi, profil terpisah, dan auto-freeze saat jendela Android terakhir ditutup. Perubahan yang memerlukan dukungan LAPIS atau Bayu bisa diajukan ke upstream setelah diuji.
 

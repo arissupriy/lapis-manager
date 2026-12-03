@@ -74,19 +74,31 @@ bool belongsToGroup(const std::filesystem::path& process, std::string_view group
     return false;
 }
 
-std::optional<std::uint32_t> readUid(const std::filesystem::path& process)
+struct ProcStatus {
+    std::optional<std::uint32_t> uid;
+    std::optional<int> androidPid;
+};
+
+ProcStatus readStatus(const std::filesystem::path& process, int hostPid)
 {
+    ProcStatus status;
     std::ifstream file(process / "status");
     for (std::string line; std::getline(file, line);) {
-        if (!line.starts_with("Uid:"))
-            continue;
-        std::istringstream values(line.substr(4));
-        std::uint32_t uid = 0;
-        if (values >> uid)
-            return uid;
-        break;
+        if (line.starts_with("Uid:")) {
+            std::istringstream values(line.substr(4));
+            std::uint32_t uid = 0;
+            if (values >> uid)
+                status.uid = uid;
+        } else if (line.starts_with("NSpid:")) {
+            std::istringstream values(line.substr(6));
+            int outer = 0;
+            int inner = 0;
+            std::string extra;
+            if ((values >> outer >> inner) && outer == hostPid && inner > 0 && !(values >> extra))
+                status.androidPid = inner;
+        }
     }
-    return std::nullopt;
+    return status;
 }
 
 std::optional<AppProcess> readProcess(const std::filesystem::path& directory, int pid, std::string_view group,
@@ -94,8 +106,8 @@ std::optional<AppProcess> readProcess(const std::filesystem::path& directory, in
 {
     if (!belongsToGroup(directory, group))
         return std::nullopt;
-    const auto uid = readUid(directory);
-    if (!uid)
+    const auto status = readStatus(directory, pid);
+    if (!status.uid)
         return std::nullopt;
 
     std::ifstream stat(directory / "stat");
@@ -139,7 +151,15 @@ std::optional<AppProcess> readProcess(const std::filesystem::path& directory, in
             character = ' ';
     if (!belongsToGroup(directory, group))
         return std::nullopt;
-    return AppProcess{pid, *uid, start, user + system, rss, std::move(name)};
+    return AppProcess{pid, *status.uid, start, user + system, status.androidPid, rss, std::move(name)};
+}
+
+std::string groupName(const std::filesystem::path& group, const std::filesystem::path& cgroupRoot)
+{
+    const auto relative = group.lexically_relative(cgroupRoot);
+    if (relative.empty() || relative == "." || relative.begin()->string() == "..")
+        return {};
+    return "/" + relative.string();
 }
 
 } // namespace
@@ -148,10 +168,9 @@ ProcessScan readAppProcesses(const std::filesystem::path& group, const std::file
     const std::filesystem::path& proc, const std::filesystem::path& data)
 {
     ProcessScan result{.time = MonitorClock::now(), .processes = {}, .packages = {}};
-    const auto relative = group.lexically_relative(cgroupRoot);
-    if (relative.empty() || relative == "." || relative.begin()->string() == "..")
+    const auto name = groupName(group, cgroupRoot);
+    if (name.empty())
         return result;
-    const auto groupName = "/" + relative.string();
 
     std::set<int> pids;
     addPids(group, pids);
@@ -168,10 +187,21 @@ ProcessScan readAppProcesses(const std::filesystem::path& group, const std::file
     readPackageMap(data, result);
     const auto pageSize = static_cast<std::uint64_t>(std::max(0L, ::sysconf(_SC_PAGESIZE)));
     for (const int pid : pids) {
-        if (auto process = readProcess(proc / std::to_string(pid), pid, groupName, pageSize))
+        if (auto process = readProcess(proc / std::to_string(pid), pid, name, pageSize))
             result.processes.push_back(std::move(*process));
     }
     return result;
+}
+
+bool stillMatchesAppProcess(const AppProcess& process, const std::filesystem::path& group,
+    const std::filesystem::path& cgroupRoot, const std::filesystem::path& proc)
+{
+    const auto name = groupName(group, cgroupRoot);
+    if (name.empty() || !process.androidPid)
+        return false;
+    const auto current = readProcess(proc / std::to_string(process.pid), process.pid, name, 0);
+    return current && current->uid == process.uid && current->startTicks == process.startTicks &&
+        current->androidPid == process.androidPid;
 }
 
 std::vector<AppGroup> summarizeAppProcesses(const ProcessScan& current, const ProcessScan* previous, long clockTicks)

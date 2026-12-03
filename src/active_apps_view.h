@@ -13,9 +13,10 @@
 #include "base/thread_pool.h"
 #include "ui/layout.h"
 
+class AppDetailsDialog;
+
 namespace bayu::ui {
 class ComboBox;
-class DialogWindow;
 class Label;
 class ListView;
 class TextField;
@@ -43,6 +44,9 @@ private:
     void showDetails(std::string_view key);
 
     std::filesystem::path m_dataDirectory;
+    std::filesystem::path m_groupPath;
+    std::filesystem::path m_cgroupRoot;
+    MonitorCounters m_session;
     std::filesystem::path m_launchers;
     std::map<std::string, Presentation> m_presentations;
     std::vector<AppGroup> m_groups;
@@ -52,7 +56,7 @@ private:
     std::uint64_t m_device = 0;
     std::uint64_t m_inode = 0;
     bayu::base::Job m_job;
-    std::unique_ptr<bayu::ui::DialogWindow> m_dialog;
+    std::unique_ptr<AppDetailsDialog> m_dialog;
 
     bayu::ui::TextField* m_search;
     bayu::ui::ComboBox* m_sort;

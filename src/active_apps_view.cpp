@@ -11,13 +11,12 @@
 #include <unistd.h>
 
 #include "app_catalog.h"
+#include "app_details_dialog.h"
 #include "design.h"
 #include "ui/combo_box.h"
-#include "ui/dialog_window.h"
 #include "ui/icon.h"
 #include "ui/label.h"
 #include "ui/list_view.h"
-#include "ui/text_area.h"
 #include "ui/text_field.h"
 
 namespace {
@@ -192,6 +191,9 @@ void ActiveAppsView::reset()
     m_lastScan = {};
     m_inode = 0;
     m_device = 0;
+    m_session = {};
+    if (m_dialog)
+        m_dialog->setSession(m_session);
     m_footer->setVisible(false);
     updateRows();
 }
@@ -213,6 +215,12 @@ void ActiveAppsView::sample(const MonitorCounters& counters, const std::filesyst
         m_device = counters.device;
         setEmpty("Mengukur proses Android…");
     }
+
+    m_session = counters;
+    m_groupPath = group;
+    m_cgroupRoot = cgroupRoot;
+    if (m_dialog)
+        m_dialog->setSession(counters);
 
     if (m_dataDirectory != dataDirectory) {
         m_dataDirectory = dataDirectory;
@@ -317,46 +325,26 @@ void ActiveAppsView::showDetails(std::string_view key)
 {
     const auto group = std::find_if(m_groups.begin(), m_groups.end(),
         [key](const AppGroup& entry) { return entry.key == key; });
-    if (group == m_groups.end())
+    auto* parentWindow = window();
+    if (group == m_groups.end() || !parentWindow)
         return;
-    // Bayu releases the native window and its content when a dialog closes.
-    if (!m_dialog || !m_dialog->window())
-        m_dialog = std::make_unique<DialogWindow>(window(), "Detail proses", 470);
-    m_dialog->setTitle(presentation(*group).title);
-    auto* content = m_dialog->setContent<Column>();
-    content->setMargins(Margins::all(design::spaceMedium));
-    content->setSpacing(design::spaceSmall);
-    if (!group->packages.empty()) {
-        std::string ids;
-        for (const auto& package : group->packages) {
-            if (!ids.empty())
-                ids += ", ";
-            ids += package;
-        }
-        auto* names = content->addChild<Label>(std::move(ids));
-        names->setWrap(true);
-        names->setWrapAnywhere(true);
-        design::style(*names, design::TextStyle::Secondary);
-    }
-    auto* hint = content->addChild<Label>("Sampel saat detail dibuka. RSS per proses mencakup memori bersama.");
-    hint->setWrap(true);
-    design::style(*hint, design::TextStyle::Secondary);
 
-    auto processes = group->processes;
-    std::stable_sort(processes.begin(), processes.end(), [](const ProcessReading& a, const ProcessReading& b) {
+    auto snapshot = *group;
+    std::stable_sort(snapshot.processes.begin(), snapshot.processes.end(), [](const ProcessReading& a, const ProcessReading& b) {
         return a.cores > b.cores;
     });
     std::string report;
-    for (const auto& reading : processes) {
+    for (const auto& reading : snapshot.processes) {
         const auto& process = reading.process;
-        report += process.name + " · PID " + std::to_string(process.pid) + "\n";
+        report += process.name + " · PID host " + std::to_string(process.pid);
+        if (process.androidPid)
+            report += " · Android " + std::to_string(*process.androidPid);
+        report += '\n';
         report += "CPU " + cores(reading.cores) + "    RSS " + rss(process.rssBytes) + "\n\n";
     }
-    auto* data = content->addChild<TextArea>(std::move(report));
-    data->setName("CPU dan RSS setiap proses");
-    data->setReadOnly(true);
-    data->setFont("monospace", 12, 400);
-    data->setWrapMode(TextArea::WrapMode::Wrap);
-    data->setLayoutHints({.fillWidth = true, .preferredHeight = 218, .margins = {}});
+    // A closed Bayu dialog has already released its native window and contents.
+    m_dialog = std::make_unique<AppDetailsDialog>(*parentWindow,
+        AppDetailsTarget{std::move(snapshot), presentation(*group).title, std::move(report),
+            m_groupPath, m_cgroupRoot, m_session});
     m_dialog->show();
 }

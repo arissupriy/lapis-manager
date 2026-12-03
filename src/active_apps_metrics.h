@@ -18,6 +18,7 @@ struct AppProcess {
     std::uint32_t uid;
     std::uint64_t startTicks;
     std::uint64_t cpuTicks;
+    std::optional<int> androidPid;
     std::optional<std::uint64_t> rssBytes;
     std::string name;
 };
@@ -44,5 +45,8 @@ struct AppGroup {
 
 ProcessScan readAppProcesses(const std::filesystem::path& group, const std::filesystem::path& cgroupRoot,
     const std::filesystem::path& proc, const std::filesystem::path& data);
+
+bool stillMatchesAppProcess(const AppProcess& process, const std::filesystem::path& group,
+    const std::filesystem::path& cgroupRoot, const std::filesystem::path& proc);
 
 std::vector<AppGroup> summarizeAppProcesses(const ProcessScan& current, const ProcessScan* previous, long clockTicks);

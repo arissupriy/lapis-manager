@@ -35,7 +35,7 @@ void writeProcess(const std::filesystem::path& proc, int pid, unsigned uid, cons
     const auto dir = proc / std::to_string(pid);
     std::filesystem::create_directories(dir);
     std::ofstream(dir / "cgroup") << "0::" << cgroup << '\n';
-    std::ofstream(dir / "status") << "Name:\ttest\nUid:\t" << uid << "\t" << uid << "\n";
+    std::ofstream(dir / "status") << "Name:\ttest\nUid:\t" << uid << "\t" << uid << "\nNSpid:\t" << pid << "\t" << pid + 100 << "\n";
     std::ofstream(dir / "cmdline", std::ios::binary) << command << '\0' << "ignored argument" << '\0';
     std::ofstream stat(dir / "stat");
     stat << pid << " (name) with spaces) R";
@@ -102,9 +102,20 @@ int main()
     const auto groups = summarizeAppProcesses(current, &previous, 100);
     const auto& app = groupWithKey(groups, "org.example.app");
     if (!check(app.processes.size() == 2 && app.cores == 0.25 &&
+            app.processes[0].process.androidPid == 102 &&
             app.processes[0].process.rssBytes == 8 * static_cast<unsigned long>(::sysconf(_SC_PAGESIZE)) &&
             !app.processes[1].cores && app.processes[1].process.name == "org.example.app:worker",
             "Incorrect CPU/RSS math, PID reuse, or cmdline parsing\n"))
+        return 1;
+
+    if (!check(stillMatchesAppProcess(app.processes[0].process, group, root, proc) &&
+            !stillMatchesAppProcess(app.processes[1].process, group, root, proc),
+            "Only a matching PID generation can be used for logs\n"))
+        return 1;
+
+    std::ofstream(proc / "2/status") << "Uid:\t10101\t10101\nNSpid:\t2\t102\t1\n";
+    if (!check(!stillMatchesAppProcess(app.processes[0].process, group, root, proc),
+            "An unexpected namespace depth must not produce a guest PID\n"))
         return 1;
     if (!check(groupWithKey(groups, "uid:10102").kind == ProcessGroupKind::Shared &&
             groupWithKey(groups, "unknown").kind == ProcessGroupKind::Unknown &&
