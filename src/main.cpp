@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -7,29 +8,48 @@
 #include <utility>
 #include <vector>
 
+#include "design.h"
 #include "doctor_page.h"
 #include "import_page.h"
 #include "base/process.h"
 #include "ui/application.h"
 #include "ui/button.h"
+#include "ui/icon.h"
 #include "ui/label.h"
 #include "ui/layout.h"
+#include "ui/scroll_view.h"
 #include "ui/segmented_control.h"
 #include "ui/window.h"
 #include "ui/window_header.h"
 
 namespace {
 
-const char* statusLabel(std::string_view output)
+struct Status {
+    const char* label;
+    design::Tone tone;
+};
+
+Status runtimeStatus(std::string_view output)
 {
     const auto line = output.substr(0, output.find('\n'));
     if (line == "container: RUNNING")
-        return "Android berjalan";
+        return {"Berjalan", design::Tone::Success};
     if (line == "container: STOPPED")
-        return "Android berhenti";
+        return {"Berhenti", design::Tone::Neutral};
     if (line == "container: FROZEN")
-        return "Android dijeda";
-    return "Status Android tidak dikenali";
+        return {"Dijeda", design::Tone::Warning};
+    return {"Tidak dikenali", design::Tone::Warning};
+}
+
+std::string_view statusField(std::string_view output, std::string_view prefix)
+{
+    const auto start = output.find(prefix);
+    if (start == std::string_view::npos)
+        return {};
+    const auto line = output.substr(start + prefix.size());
+    const auto value = line.substr(0, line.find('\n'));
+    const auto first = value.find_first_not_of(" \t");
+    return first == std::string_view::npos ? std::string_view{} : value.substr(first);
 }
 
 } // namespace
@@ -43,63 +63,120 @@ int main(int argc, char** argv)
 
     bayu::ui::Application application(argc, argv);
     application.setApplicationId("lapis-tools");
+    design::installTheme();
 
     bayu::ui::Window window;
     window.setTitle("Lapis Tools");
-    window.setMinimumSize({440, 330});
-    window.resize({680, 535});
+    window.setMinimumSize({610, 450});
+    window.resize({900, 670});
+    window.setBackgroundColor(bayu::ui::ColorRecipe(design::Color::Canvas));
     window.onCloseRequested = [&application] { application.quit(); };
 
     auto content = std::make_unique<bayu::ui::Column>();
-    auto* header = content->addChild<bayu::ui::WindowHeader>();
+    auto* chrome = content->addChild<design::Surface>(design::SurfaceType::Chrome);
+    auto* header = chrome->addChild<bayu::ui::WindowHeader>(52);
+    header->setName("main-title-bar");
+    header->setLayoutHints(design::fillWidth);
+    header->setButtonMargin(design::spaceMedium);
+    header->setButtonsCentered(true);
     auto* headerContent = header->setContent<bayu::ui::Row>();
-    headerContent->setMargins({16, 0, 0, 0});
+    headerContent->setMargins({design::pagePadding, 0, 0, 0});
+    headerContent->setSpacing(design::spaceSmall);
+    auto* appIcon = headerContent->addChild<bayu::ui::ThemeIcon>("phone-symbolic", 19);
+    appIcon->setColor(bayu::ui::ColorRecipe(bayu::ui::ColorId::Highlight));
     auto* title = headerContent->addChild<bayu::ui::Label>("Lapis Tools");
-    title->setWeight(600);
+    design::style(*title, design::TextStyle::Title);
 
-    auto* tabs = content->addChild<bayu::ui::TabBar>(std::vector<std::string>{"Doctor", "Impor image", "Status"});
-    tabs->setLayoutHints({.fillWidth = true, .margins = {}});
+    auto* navigation = chrome->addChild<bayu::ui::Row>();
+    navigation->setLayoutHints(design::fillWidth);
+    navigation->setMargins({design::pagePadding, 0, design::pagePadding, design::spaceSmall});
+    auto* tabs = navigation->addChild<bayu::ui::SegmentedControl>(std::vector<std::string>{"Doctor", "Impor image", "Status"});
+    tabs->setFontSize(14);
+    tabs->setLayoutHints({.preferredWidth = 360, .margins = {}});
+    content->addChild<design::Divider>()->setLayoutHints(design::fillWidth);
     auto* doctor = content->addChild<DoctorPage>(application.loop());
-    doctor->setLayoutHints({.fillWidth = true, .fillHeight = true, .margins = {}});
+    doctor->setLayoutHints(design::fill);
     auto* importer = content->addChild<ImportPage>(window, application.loop());
-    importer->setLayoutHints({.fillWidth = true, .fillHeight = true, .margins = {}});
+    importer->setLayoutHints(design::fill);
     importer->setVisible(false);
-    auto* body = content->addChild<bayu::ui::Column>();
-    body->setLayoutHints({.fillWidth = true, .fillHeight = true, .margins = {}});
-    body->setVisible(false);
-    body->setMargins(bayu::ui::Margins::all(20));
-    body->setSpacing(10);
-    auto* status = body->addChild<bayu::ui::Label>();
-    status->setFontSize(20);
-    status->setWeight(600);
-    auto* detail = body->addChild<bayu::ui::Label>();
+    auto* statusPage = content->addChild<bayu::ui::ScrollView>();
+    statusPage->setLayoutHints(design::fill);
+    statusPage->setVisible(false);
+    auto* body = statusPage->setContent<bayu::ui::Column>();
+    body->setMargins(bayu::ui::Margins::all(design::pagePadding));
+    body->setSpacing(design::spaceMedium);
+    design::addHero(*body, "phone-symbolic", "Status Android", "Keadaan kontainer LAPIS pada sesi desktop ini.");
+    auto* current = body->addChild<design::Surface>();
+    current->setMargins(bayu::ui::Margins::all(design::spaceLarge));
+    current->setSpacing(design::spaceSmall);
+    auto* actions = current->addChild<bayu::ui::Row>();
+    actions->setLayoutHints(design::fillWidth);
+    actions->setSpacing(design::spaceSmall);
+    auto* container = actions->addChild<bayu::ui::Label>("Kontainer Android");
+    design::style(*container, design::TextStyle::Section);
+    auto* status = actions->addChild<design::Badge>("Memeriksa");
+    actions->addStretch();
+    auto* refresh = design::addButton(*actions, "Perbarui status");
+    auto* detail = current->addChild<bayu::ui::Label>();
+    design::style(*detail, design::TextStyle::Secondary);
     detail->setWrap(true);
     detail->setVisible(false);
 
-    auto* actions = body->addChild<bayu::ui::Row>();
-    auto* refresh = actions->addChild<bayu::ui::Button>("Perbarui status");
-    actions->addStretch();
+    auto* properties = current->addChild<bayu::ui::Column>();
+    properties->setLayoutHints(design::fillWidth);
+    properties->setSpacing(design::spaceSmall);
+    properties->setVisible(false);
+    properties->addChild<design::Divider>()->setLayoutHints(design::fillWidth);
+    struct Field {
+        const char* prefix;
+        const char* name;
+        bayu::ui::Label* value = nullptr;
+    };
+    std::array fields{Field{"\nuser:", "Akun desktop"}, Field{"\nip:", "Alamat IP"}, Field{"\ndata:", "Direktori data"}};
+    for (auto& field : fields) {
+        auto* row = properties->addChild<bayu::ui::Row>();
+        row->setLayoutHints(design::fillWidth);
+        row->setSpacing(design::spaceSmall);
+        auto* label = row->addChild<bayu::ui::Label>(field.name);
+        label->setLayoutHints({.preferredWidth = 132, .margins = {}});
+        design::style(*label, design::TextStyle::Secondary);
+        field.value = row->addChild<bayu::ui::Label>();
+        field.value->setLayoutHints(design::fillWidth);
+        field.value->setWrap(true);
+        design::style(*field.value, design::TextStyle::Body);
+    }
     window.setContentView(std::move(content));
 
     bayu::base::Process query(&application.loop());
     query.onFinished = [&](int exitCode, bool crashed) {
         refresh->setEnabled(true);
         if (exitCode == 0 && !crashed) {
-            status->setText(statusLabel(query.standardOutput()));
+            const auto& output = query.standardOutput();
+            const auto state = runtimeStatus(output);
+            status->setStatus(state.label, state.tone);
+            bool hasProperties = false;
+            for (auto& field : fields) {
+                const auto value = statusField(output, field.prefix);
+                field.value->setText(std::string(value));
+                field.value->parent()->setVisible(!value.empty());
+                hasProperties |= !value.empty();
+            }
+            properties->setVisible(hasProperties);
             return;
         }
 
-        status->setText("Status Android tidak tersedia");
+        status->setStatus("Tidak tersedia", design::Tone::Warning);
         const auto& error = query.standardError();
         detail->setText(error.empty() ? "Perintah lapis status gagal." : error);
         detail->setVisible(true);
     };
     const auto refreshStatus = [&] {
-        status->setText("Memeriksa status Android…");
+        status->setStatus("Memeriksa", design::Tone::Neutral);
         detail->setVisible(false);
+        properties->setVisible(false);
         refresh->setEnabled(false);
         if (!query.start("lapis", {"status"})) {
-            status->setText("Status Android tidak tersedia");
+            status->setStatus("Tidak tersedia", design::Tone::Warning);
             detail->setText("Perintah lapis tidak dapat dijalankan.");
             detail->setVisible(true);
             refresh->setEnabled(true);
@@ -109,7 +186,7 @@ int main(int argc, char** argv)
     const auto showPage = [&](int index) {
         doctor->setVisible(index == 0);
         importer->setVisible(index == 1);
-        body->setVisible(index == 2);
+        statusPage->setVisible(index == 2);
         if (index == 2 && !query.isRunning())
             refreshStatus();
     };

@@ -27,7 +27,7 @@ add_custom_command(
 )
 add_custom_target(lapis-image-importer DEPENDS "${importer}")
 
-add_executable(lapis-tools src/main.cpp src/doctor_page.cpp src/import_page.cpp)
+add_executable(lapis-tools src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp)
 add_dependencies(lapis-tools lapis-image-importer)
 target_include_directories(lapis-tools PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(lapis-tools PRIVATE cxx_std_20)

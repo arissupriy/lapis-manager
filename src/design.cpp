@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: MIT
+
+#include "design.h"
+
+#include <array>
+#include <utility>
+
+#include "ui/button.h"
+#include "ui/color_provider.h"
+#include "ui/icon.h"
+#include "ui/label.h"
+#include "ui/painter.h"
+
+namespace design {
+namespace {
+
+using namespace bayu::ui;
+
+constexpr double cardRadius = 14;
+constexpr double iconRadius = 12;
+
+struct BadgeColors {
+    Color fill;
+    Color text;
+};
+
+constexpr std::array badgeColors{
+    BadgeColors{Color::NeutralFill, Color::NeutralText},
+    BadgeColors{Color::SuccessFill, Color::SuccessText},
+    BadgeColors{Color::WarningFill, Color::WarningText},
+    BadgeColors{Color::ErrorFill, Color::ErrorText},
+};
+
+} // namespace
+
+void installTheme()
+{
+    ColorProvider::addMixer([](ColorMixer& mixer, const Theme& theme) {
+        const auto color = [&](std::uint32_t light, std::uint32_t dark) {
+            return bayu::ui::Color::rgb(theme.darkMode ? dark : light);
+        };
+        mixer[Color::Canvas] = color(0xF2F5FA, 0x141922);
+        mixer[Color::Chrome] = color(0xFFFFFF, 0x1A212C);
+        mixer[Color::Card] = color(0xFFFFFF, 0x1D2632);
+        mixer[Color::Border] = color(0xDDE5EF, 0x364354);
+        mixer[Color::SecondaryText] = color(0x4C5D71, 0xAEBFD1);
+        mixer[Color::Hero] = color(0x142D49, 0x233B57);
+        mixer[Color::HeroText] = color(0xFFFFFF, 0xFFFFFF);
+        mixer[Color::HeroSecondary] = color(0xCBDDEF, 0xD2E0EF);
+        mixer[Color::HeroIcon] = color(0x244462, 0x36536D);
+        mixer[Color::NeutralFill] = color(0xEDF2F8, 0x354354);
+        mixer[Color::NeutralText] = color(0x3D5068, 0xE0EAF7);
+        mixer[Color::SuccessFill] = color(0xE2F5EC, 0x1C4638);
+        mixer[Color::SuccessText] = color(0x14604A, 0xA5F0CF);
+        mixer[Color::WarningFill] = color(0xFFF2D5, 0x4D3A19);
+        mixer[Color::WarningText] = color(0x78470E, 0xFFD792);
+        mixer[Color::ErrorFill] = color(0xFCE8E8, 0x4C3038);
+        mixer[Color::ErrorText] = color(0x96313D, 0xFFC1C7);
+    });
+}
+
+void style(Label& label, TextStyle textStyle)
+{
+    switch (textStyle) {
+    case TextStyle::Title:
+        label.setFontSize(16);
+        label.setWeight(650);
+        break;
+    case TextStyle::Section:
+        label.setFontSize(15);
+        label.setWeight(650);
+        break;
+    case TextStyle::Body:
+        label.setFontSize(14);
+        break;
+    case TextStyle::Secondary:
+        label.setFontSize(13);
+        label.setColor(ColorRecipe(Color::SecondaryText));
+        break;
+    case TextStyle::HeroTitle:
+        label.setFontSize(28);
+        label.setWeight(700);
+        label.setColor(ColorRecipe(Color::HeroText));
+        break;
+    case TextStyle::HeroDescription:
+        label.setFontSize(14);
+        label.setColor(ColorRecipe(Color::HeroSecondary));
+        break;
+    }
+}
+
+Button* addButton(Row& row, std::string label)
+{
+    auto* button = row.addChild<Button>(std::move(label));
+    button->setLayoutHints({.preferredHeight = controlHeight, .margins = {}});
+    return button;
+}
+
+Label* addHero(Column& page, const char* icon, const char* title, const char* description)
+{
+    auto* hero = page.addChild<Surface>(SurfaceType::Hero);
+    hero->setMargins(Margins::all(spaceLarge));
+    auto* row = hero->addChild<Row>();
+    row->setLayoutHints(fillWidth);
+    row->setSpacing(spaceMedium);
+
+    auto* iconTile = row->addChild<Surface>(SurfaceType::HeroIcon);
+    iconTile->setLayoutHints({.preferredWidth = 52, .preferredHeight = 52, .margins = {}});
+    iconTile->setMargins(Margins::all(12));
+    auto* glyph = iconTile->addChild<ThemeIcon>(icon, 28);
+    glyph->setColor(ColorRecipe(Color::HeroText));
+
+    auto* text = row->addChild<Column>();
+    text->setLayoutHints(fillWidth);
+    text->setSpacing(4);
+    auto* heading = text->addChild<Label>(title);
+    style(*heading, TextStyle::HeroTitle);
+    heading->setWrap(true);
+    auto* detail = text->addChild<Label>(description);
+    detail->setWrap(true);
+    style(*detail, TextStyle::HeroDescription);
+    return detail;
+}
+
+Surface::Surface(SurfaceType type) : m_type(type)
+{
+    setLayoutHints(fillWidth);
+}
+
+void Surface::paint(Painter& painter)
+{
+    switch (m_type) {
+    case SurfaceType::Card:
+        painter.drawRoundedRect(localRect(), {cardRadius, 0, Corners::Circular}, color(Color::Card), 1, color(Color::Border));
+        break;
+    case SurfaceType::Chrome:
+        painter.fillRect(localRect(), color(Color::Chrome));
+        break;
+    case SurfaceType::Hero:
+        painter.fillRoundedRect(localRect(), cardRadius, color(Color::Hero));
+        break;
+    case SurfaceType::HeroIcon:
+        painter.fillRoundedRect(localRect(), iconRadius, color(Color::HeroIcon));
+        break;
+    }
+}
+
+Badge::Badge(std::string text, Tone tone)
+    : m_label(addChild<Label>())
+{
+    setMargins({10, 4, 10, 4});
+    m_label->setFontSize(12);
+    m_label->setWeight(650);
+    setStatus(std::move(text), tone);
+}
+
+void Badge::setStatus(std::string text, Tone tone)
+{
+    m_tone = tone;
+    m_label->setText(std::move(text));
+    m_label->setColor(ColorRecipe(badgeColors[static_cast<std::size_t>(tone)].text));
+    requestPaint();
+}
+
+void Badge::paint(Painter& painter)
+{
+    painter.fillRoundedRect(localRect(), localRect().height / 2, color(badgeColors[static_cast<std::size_t>(m_tone)].fill));
+}
+
+void Divider::paint(Painter& painter)
+{
+    painter.fillRect(localRect(), color(Color::Border));
+}
+
+} // namespace design

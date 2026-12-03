@@ -37,4 +37,10 @@ LAPIS membentuk URL kanal OTA dari arsitektur dan varian image. Gunakan URL berk
 - **System GAPPS** menyediakan Google Play. `VANILLA` dapat ditambahkan sebagai pilihan tanpa Google Play, sesuai jalur aktivasi di Bayu Store. [Kanal GAPPS x86_64](https://ota.waydro.id/system/lineage/waydroid_x86_64/GAPPS.json) · [Halaman unduhan system](https://sourceforge.net/projects/waydroid/files/images/system/lineage/waydroid_x86_64/) · [Aktivasi Android di IGN](https://igos-nusantara.or.id/docs/id/android.html)
 - **Vendor MAINLINE** menyediakan image vendor untuk arsitektur yang sama. [Kanal MAINLINE x86_64](https://ota.waydro.id/vendor/waydroid_x86_64/MAINLINE.json) · [Halaman unduhan vendor](https://sourceforge.net/projects/waydroid/files/images/vendor/waydroid_x86_64/)
 
+## Sistem desain
+
+Token dan komponen bersama ada di [`src/design.h`](src/design.h) dan [`src/design.cpp`](src/design.cpp). Gunakan skala jarak 8, 16, 24, dan 28 piksel logis, kartu dengan radius 14, serta hierarki teks bersama untuk judul layar, judul bagian, dan isi. Palet semantik menyediakan permukaan dan status untuk tema terang dan gelap. Font, ikon, aksen, navigasi, fokus, dan kontrol jendela mengikuti Bayu Toolkit.
+
+Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan satu area gulir per halaman agar detail dan kontrol tetap terjangkau saat jendela diperkecil. Periksa setiap halaman pada tema terang dan gelap serta ukuran jendela minimum 610 × 450.
+
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).

@@ -36,6 +36,7 @@ private:
     void addPicker(bayu::ui::Column& body, std::size_t index, const char* title, const char* filename, const char* url);
     void updateControls();
     void importImages();
+    void setStatus(std::string text);
     void showProgress(std::string_view output);
     void finishImport(int exitCode, bool crashed);
 

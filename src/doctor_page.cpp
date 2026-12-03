@@ -6,11 +6,16 @@
 #include <string>
 #include <string_view>
 
+#include "design.h"
 #include "ui/button.h"
 #include "ui/label.h"
 #include "ui/scroll_view.h"
 
 namespace {
+
+constexpr double componentWidth = 136;
+constexpr double statusWidth = 120;
+constexpr std::size_t doctorNameWidth = 15;
 
 std::string_view trim(std::string_view line)
 {
@@ -27,33 +32,44 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop)
 {
     using namespace bayu::ui;
 
-    auto* bar = addChild<Row>();
-    bar->setLayoutHints({.fillWidth = true, .margins = {}});
-    bar->setMargins({20, 14, 20, 8});
-    bar->setSpacing(8);
-    auto* title = bar->addChild<Label>("Kesiapan sistem");
-    title->setFontSize(20);
-    title->setWeight(600);
+    auto* scroll = addChild<ScrollView>();
+    scroll->setLayoutHints(design::fill);
+    auto* body = scroll->setContent<Column>();
+    body->setMargins(Margins::all(design::pagePadding));
+    body->setSpacing(design::spaceMedium);
+    m_summary = design::addHero(*body, "utilities-system-monitor-symbolic", "Kesiapan LAPIS");
+
+    auto* bar = body->addChild<Row>();
+    bar->setLayoutHints(design::fillWidth);
+    bar->setSpacing(design::spaceSmall);
+    auto* title = bar->addChild<Label>("Diagnostik sistem");
+    design::style(*title, design::TextStyle::Section);
     bar->addStretch();
-    m_import = bar->addChild<Button>("Impor image");
+    m_import = design::addButton(*bar, "Impor image");
     m_import->setVisible(false);
     m_import->onClicked = [this] {
         if (onImportRequested)
             onImportRequested();
     };
-    m_run = bar->addChild<Button>("Periksa ulang");
+    m_run = design::addButton(*bar, "Periksa ulang");
     m_run->onClicked = [this] { run(); };
 
-    auto* scroll = addChild<ScrollView>();
-    scroll->setLayoutHints({.fillWidth = true, .fillHeight = true, .margins = {}});
-    auto* body = scroll->setContent<Column>();
-    body->setMargins({20, 4, 20, 20});
-    body->setSpacing(12);
-    m_summary = body->addChild<Label>();
-    m_summary->setWrap(true);
-    m_results = body->addChild<Column>();
-    m_results->setLayoutHints({.fillWidth = true, .margins = {}});
-    m_results->setSpacing(8);
+    auto* results = body->addChild<design::Surface>();
+    results->setMargins(Margins::all(design::spaceMedium));
+    auto* headings = results->addChild<Row>();
+    headings->setMargins({0, 0, 0, design::spaceSmall});
+    headings->setSpacing(design::spaceSmall);
+    auto* component = headings->addChild<Label>("Komponen");
+    auto* status = headings->addChild<Label>("Hasil");
+    auto* detail = headings->addChild<Label>("Detail");
+    for (auto* label : {component, status, detail}) {
+        design::style(*label, design::TextStyle::Secondary);
+        label->setWeight(650);
+    }
+    component->setLayoutHints({.preferredWidth = componentWidth, .margins = {}});
+    status->setLayoutHints({.preferredWidth = statusWidth, .margins = {}});
+    m_results = results->addChild<Column>();
+    m_results->setLayoutHints(design::fillWidth);
 
     m_doctor.onFinished = [this](int exitCode, bool crashed) { showResults(exitCode, crashed); };
 }
@@ -90,27 +106,45 @@ void DoctorPage::showResults(int exitCode, bool crashed)
             continue;
 
         const auto close = value.find(']');
-        if (value.starts_with('[') && close != std::string_view::npos) {
-            const auto level = trim(value.substr(1, close - 1));
+        const auto level = value.starts_with('[') && close != std::string_view::npos ? trim(value.substr(1, close - 1)) : std::string_view{};
+        if (level == "OK" || level == "WARN" || level == "FAIL") {
             ++checks;
             warnings += level == "WARN";
             failures += level == "FAIL";
             const auto description = trim(value.substr(close + 1));
-            imagesMissing |= level == "WARN" && description.starts_with("images ");
+            const auto endOfName = description.size() > doctorNameWidth && description[doctorNameWidth] == ' '
+                ? doctorNameWidth : description.find(' ');
+            const auto component = trim(description.substr(0, endOfName));
+            const auto explanation = endOfName == std::string_view::npos ? std::string_view{} : trim(description.substr(endOfName));
+            imagesMissing |= level == "WARN" && component == "images";
 
+            m_results->addChild<design::Divider>()->setLayoutHints(design::fillWidth);
             auto* row = m_results->addChild<Row>();
-            row->setLayoutHints({.fillWidth = true, .margins = {}});
-            row->setSpacing(12);
-            auto* badge = row->addChild<Label>(level == "OK" ? "✓  OK" : level == "FAIL" ? "×  Gagal" : "!  Perhatian");
-            badge->setLayoutHints({.preferredWidth = 96, .margins = {}});
-            badge->setWeight(600);
+            row->setLayoutHints(design::fillWidth);
+            row->setSpacing(design::spaceSmall);
+            row->setMargins({0, design::spaceSmall, 0, design::spaceSmall});
+            auto* name = row->addChild<Label>(std::string(component));
+            name->setLayoutHints({.preferredWidth = componentWidth, .margins = {}});
+            design::style(*name, design::TextStyle::Body);
+            name->setWeight(550);
+
+            auto* state = row->addChild<Row>();
+            state->setLayoutHints({.preferredWidth = statusWidth, .margins = {}});
+            if (level == "OK")
+                state->addChild<design::Badge>("Lulus", design::Tone::Success);
+            else if (level == "WARN")
+                state->addChild<design::Badge>("Perhatian", design::Tone::Warning);
+            else
+                state->addChild<design::Badge>("Gagal", design::Tone::Error);
 
             details = row->addChild<Column>();
-            details->setLayoutHints({.fillWidth = true, .margins = {}});
-            auto* text = details->addChild<Label>(std::string(description));
+            details->setLayoutHints(design::fillWidth);
+            auto* text = details->addChild<Label>(std::string(explanation));
+            design::style(*text, design::TextStyle::Secondary);
             text->setWrap(true);
         } else if (!(imagesMissing && value == "-> sudo lapis init")) {
             auto* text = (details ? details : m_results)->addChild<Label>(std::string(value));
+            design::style(*text, design::TextStyle::Secondary);
             text->setWrap(true);
         }
     }
@@ -120,7 +154,7 @@ void DoctorPage::showResults(int exitCode, bool crashed)
     } else if (failures > 0 || exitCode != 0) {
         m_summary->setText("Ada persyaratan LAPIS yang belum terpenuhi.");
     } else if (warnings > 0) {
-        m_summary->setText(std::to_string(warnings) + " pemeriksaan perlu diperhatikan.");
+        m_summary->setText(std::to_string(checks - warnings) + " lulus, " + std::to_string(warnings) + " perlu perhatian.");
     } else {
         m_summary->setText("Semua pemeriksaan lulus.");
     }
