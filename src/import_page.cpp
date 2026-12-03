@@ -15,7 +15,7 @@
 #include "ui/progress_bar.h"
 
 ImportPage::ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop)
-    : m_chooser(&window), m_importer(&loop), m_session(&loop)
+    : m_chooser(&window), m_importer(&loop)
 {
     using namespace bayu::ui;
 
@@ -50,12 +50,8 @@ ImportPage::ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop)
     };
     m_start = design::addButton(*actions, "Mulai Android");
     m_start->onClicked = [this] {
-        m_start->setEnabled(false);
-        setStatus("Meminta sesi Android dimulai…");
-        if (!m_session.start("systemctl", {"--user", "start", "lapis-session.service"})) {
-            setStatus("Perintah untuk memulai sesi Android tidak dapat dijalankan.");
-            m_start->setEnabled(true);
-        }
+        if (onStartRequested)
+            onStartRequested();
     };
 
     m_chooser.setFilters({FileChooser::Filter::fromNameFilter("Arsip ZIP (*.zip)")});
@@ -72,15 +68,6 @@ ImportPage::ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop)
     m_importer.setStandardInputOpen(true);
     m_importer.onStandardOutput = [this](std::string_view output) { showProgress(output); };
     m_importer.onFinished = [this](int exitCode, bool crashed) { finishImport(exitCode, crashed); };
-    m_session.onFinished = [this](int exitCode, bool crashed) {
-        m_start->setEnabled(true);
-        if (exitCode == 0 && !crashed) {
-            setStatus("Sesi Android mulai dijalankan. Periksa keadaan kontainer di halaman Runtime.");
-            return;
-        }
-        const auto& error = m_session.standardError();
-        setStatus(error.empty() ? "Sesi Android belum dapat dimulai." : error);
-    };
     updateControls();
 }
 

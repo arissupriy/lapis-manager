@@ -27,13 +27,26 @@ add_custom_command(
 )
 add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 
-add_executable(${PROJECT_NAME} src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp)
+add_executable(${PROJECT_NAME}
+    src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp
+    src/runtime_controller.cpp src/runtime_page.cpp
+)
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_20)
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(${PROJECT_NAME} PRIVATE LAPIS_MANAGER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE Bayu::Toolkit)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(runtime-controller-test tests/runtime_controller_test.cpp src/runtime_controller.cpp)
+    target_include_directories(runtime-controller-test PRIVATE src)
+    target_compile_features(runtime-controller-test PRIVATE cxx_std_20)
+    set_target_properties(runtime-controller-test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(runtime-controller-test PRIVATE Bayu::ToolkitBase)
+    add_test(NAME runtime-controller COMMAND runtime-controller-test)
+endif()
 
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(PROGRAMS "${importer}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")

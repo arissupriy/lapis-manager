@@ -3,54 +3,24 @@
 #include <array>
 #include <cstdio>
 #include <memory>
-#include <string>
 #include <string_view>
 #include <utility>
 
 #include "design.h"
 #include "doctor_page.h"
 #include "import_page.h"
-#include "base/process.h"
+#include "runtime_controller.h"
+#include "runtime_page.h"
 #include "ui/application.h"
-#include "ui/button.h"
 #include "ui/icon.h"
 #include "ui/label.h"
 #include "ui/layout.h"
-#include "ui/scroll_view.h"
 #include "ui/window.h"
 #include "ui/window_header.h"
 
 namespace {
 
 constexpr char applicationName[] = "Lapis Manager";
-
-struct Status {
-    const char* label;
-    design::Tone tone;
-};
-
-Status runtimeStatus(std::string_view output)
-{
-    const auto line = output.substr(0, output.find('\n'));
-    if (line == "container: RUNNING")
-        return {"Berjalan", design::Tone::Success};
-    if (line == "container: STOPPED")
-        return {"Berhenti", design::Tone::Neutral};
-    if (line == "container: FROZEN")
-        return {"Dijeda", design::Tone::Warning};
-    return {"Tidak dikenali", design::Tone::Warning};
-}
-
-std::string_view statusField(std::string_view output, std::string_view prefix)
-{
-    const auto start = output.find(prefix);
-    if (start == std::string_view::npos)
-        return {};
-    const auto line = output.substr(start + prefix.size());
-    const auto value = line.substr(0, line.find('\n'));
-    const auto first = value.find_first_not_of(" \t");
-    return first == std::string_view::npos ? std::string_view{} : value.substr(first);
-}
 
 } // namespace
 
@@ -65,6 +35,7 @@ int main(int argc, char** argv)
     application.setApplicationId("lapis-manager");
     design::installTheme();
 
+    RuntimeController runtime(application.loop());
     bayu::ui::Window window;
     window.setTitle(applicationName);
     window.setMinimumSize({740, 500});
@@ -107,97 +78,19 @@ int main(int argc, char** argv)
     doctor->setLayoutHints(design::fill);
     auto* importer = pages->addChild<ImportPage>(window, application.loop());
     importer->setLayoutHints(design::fill);
-    auto* statusPage = pages->addChild<bayu::ui::ScrollView>();
-    statusPage->setLayoutHints(design::fill);
-    auto* body = statusPage->setContent<bayu::ui::Column>();
-    body->setMargins(bayu::ui::Margins::all(design::pagePadding));
-    body->setSpacing(design::spaceMedium);
-    design::addHero(*body, "phone-symbolic", "Status Android", "Keadaan kontainer LAPIS pada sesi desktop ini.");
-    auto* current = body->addChild<design::Surface>();
-    current->setMargins(bayu::ui::Margins::all(design::spaceLarge));
-    current->setSpacing(design::spaceSmall);
-    auto* actions = current->addChild<bayu::ui::Row>();
-    actions->setLayoutHints(design::fillWidth);
-    actions->setSpacing(design::spaceSmall);
-    auto* container = actions->addChild<bayu::ui::Label>("Kontainer Android");
-    design::style(*container, design::TextStyle::Section);
-    auto* status = actions->addChild<design::Badge>("Memeriksa");
-    actions->addStretch();
-    auto* refresh = design::addButton(*actions, "Perbarui status");
-    auto* detail = current->addChild<bayu::ui::Label>();
-    design::style(*detail, design::TextStyle::Secondary);
-    detail->setWrap(true);
-    detail->setVisible(false);
-
-    auto* properties = current->addChild<bayu::ui::Column>();
-    properties->setLayoutHints(design::fillWidth);
-    properties->setSpacing(design::spaceSmall);
-    properties->setVisible(false);
-    properties->addChild<design::Divider>()->setLayoutHints(design::fillWidth);
-    struct Field {
-        const char* prefix;
-        const char* name;
-        bayu::ui::Label* value = nullptr;
-    };
-    std::array fields{Field{"\nuser:", "Akun desktop"}, Field{"\nip:", "Alamat IP"}, Field{"\ndata:", "Direktori data"}};
-    for (auto& field : fields) {
-        auto* row = properties->addChild<bayu::ui::Row>();
-        row->setLayoutHints(design::fillWidth);
-        row->setSpacing(design::spaceSmall);
-        auto* label = row->addChild<bayu::ui::Label>(field.name);
-        label->setLayoutHints({.preferredWidth = 132, .margins = {}});
-        design::style(*label, design::TextStyle::Secondary);
-        field.value = row->addChild<bayu::ui::Label>();
-        field.value->setLayoutHints(design::fillWidth);
-        field.value->setWrap(true);
-        design::style(*field.value, design::TextStyle::Body);
-    }
+    auto* runtimePage = pages->addChild<RuntimePage>(runtime);
+    runtimePage->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
+    runtime.onChanged = [runtimePage] { runtimePage->update(); };
 
-    bayu::base::Process query(&application.loop());
-    query.onFinished = [&](int exitCode, bool crashed) {
-        refresh->setEnabled(true);
-        if (exitCode == 0 && !crashed) {
-            const auto& output = query.standardOutput();
-            const auto state = runtimeStatus(output);
-            status->setStatus(state.label, state.tone);
-            bool hasProperties = false;
-            for (auto& field : fields) {
-                const auto value = statusField(output, field.prefix);
-                field.value->setText(std::string(value));
-                field.value->parent()->setVisible(!value.empty());
-                hasProperties |= !value.empty();
-            }
-            properties->setVisible(hasProperties);
-            return;
-        }
-
-        status->setStatus("Tidak tersedia", design::Tone::Warning);
-        const auto& error = query.standardError();
-        detail->setText(error.empty() ? "Perintah lapis status gagal." : error);
-        detail->setVisible(true);
-    };
-    const auto refreshStatus = [&] {
-        status->setStatus("Memeriksa", design::Tone::Neutral);
-        detail->setVisible(false);
-        properties->setVisible(false);
-        refresh->setEnabled(false);
-        if (!query.start("lapis", {"status"})) {
-            status->setStatus("Tidak tersedia", design::Tone::Warning);
-            detail->setText("Perintah lapis tidak dapat dijalankan.");
-            detail->setVisible(true);
-            refresh->setEnabled(true);
-        }
-    };
-    refresh->onClicked = refreshStatus;
     const auto showPage = [&](std::size_t index) {
-        statusPage->setVisible(index == 0);
+        runtimePage->setVisible(index == 0);
         doctor->setVisible(index == 1);
         importer->setVisible(index == 2);
         for (std::size_t i = 0; i < tabs.size(); ++i)
             tabs[i]->setSelected(i == index);
-        if (index == 0 && !query.isRunning())
-            refreshStatus();
+        if (index == 0)
+            runtime.refresh();
         if (index == 1)
             doctor->run();
     };
@@ -205,8 +98,14 @@ int main(int argc, char** argv)
         tabs[i]->onClicked = [&, i] { showPage(i); };
     doctor->onImportRequested = [&] { showPage(2); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
+    importer->onStartRequested = [&] {
+        showPage(0);
+        runtime.startAfterImport();
+    };
 
     showPage(0);
     window.show();
-    return application.run();
+    const int exitCode = application.run();
+    runtime.onChanged = {};
+    return exitCode;
 }

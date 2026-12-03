@@ -25,6 +25,7 @@ public:
     ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop);
     ~ImportPage() override;
     std::function<void()> onImagesInstalled;
+    std::function<void()> onStartRequested;
 
 private:
     struct Picker {
@@ -52,5 +53,4 @@ private:
     bayu::ui::Button* m_start;
     bayu::ui::FileChooser m_chooser;
     bayu::base::Process m_importer;
-    bayu::base::Process m_session;
 };

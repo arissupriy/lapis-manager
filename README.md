@@ -2,7 +2,7 @@
 
 Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-manager`.
 
-**Runtime** adalah halaman awal untuk melihat keadaan kontainer melalui `lapis status`. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Ketiganya tersedia di navigasi samping.
+**Runtime** adalah halaman awal untuk melihat keadaan kontainer, memulai, menghentikan, memulai ulang, menjeda, atau melanjutkan Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Ketiganya tersedia di navigasi samping.
 
 ## Build di IGN Ciremai
 
@@ -36,7 +36,7 @@ Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan im
 
 | Tahap | Fitur GUI | Perintah LAPIS |
 | --- | --- | --- |
-| 1. Kontrol sesi | Dari Status, mulai, hentikan, mulai ulang, jeda, dan lanjutkan Android. Tampilkan hasil aksi dan baca ulang keadaan kontainer sebelum mengaktifkan tombol berikutnya. | `session start`, `session stop`, `restart`, `freeze`, `unfreeze`, `status` |
+| 1. Kontrol sesi · tersedia | Mulai, hentikan, mulai ulang, jeda, dan lanjutkan Android dari Runtime. Tombol mengikuti keadaan kontainer dan hasil aksi dikonfirmasi melalui pembacaan status. | `session start`, `session stop`, `restart`, `freeze`, `unfreeze`, `status` |
 | 2. Aplikasi Android | Tampilkan aplikasi yang bisa dibuka dan paket terpasang beserta kode versinya. Buka aplikasi, pasang atau perbarui APK, hapus aplikasi, buka intent, dan sediakan tampilan Android penuh. | `app list`, `app packages`, `app launch`, `app install`, `app uninstall`, `app intent`, `show-full-ui` |
 | 3. Tampilan | Tampilkan konfigurasi aktif dan sediakan pilihan ponsel, tablet, DPI, ukuran jendela, serta mode jendela bebas atau maksimal. | `display` |
 | 4. Image dan kompatibilitas | Tambahkan aktivasi online GAPPS atau VANILLA, pembaruan image, pengelolaan penerjemah ARM, dan penyalinan ID GSF untuk sertifikasi Google Play. Gunakan Polkit untuk operasi yang memerlukan administrator. | `init`, `upgrade`, `extras list`, `extras install`, `extras remove`, `gapps-id` |
@@ -59,5 +59,9 @@ LAPIS membentuk URL kanal OTA dari arsitektur dan varian image. Gunakan URL berk
 Token dan komponen bersama ada di [`src/design.h`](src/design.h) dan [`src/design.cpp`](src/design.cpp). Gunakan skala jarak 8, 16, 24, dan 28 piksel logis, kartu dengan radius 14, serta hierarki teks bersama untuk judul layar, judul bagian, dan isi. Palet semantik menyediakan permukaan dan status untuk tema terang dan gelap. Font, ikon, aksen, navigasi, fokus, dan kontrol jendela mengikuti Bayu Toolkit.
 
 Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi navigasi samping dan satu area gulir per halaman agar detail dan kontrol tetap terjangkau saat jendela diperkecil. Periksa setiap halaman pada tema terang dan gelap serta ukuran jendela minimum 740 × 500.
+
+## Pengujian
+
+Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi. Pengujian tidak mengubah kontainer Android di mesin. Uji helper impor dengan `go -C importer test ./...`.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).
