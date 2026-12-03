@@ -3,6 +3,7 @@
 #include "runtime_page.h"
 
 #include <string>
+#include <utility>
 
 #include "design.h"
 #include "runtime_controller.h"
@@ -75,6 +76,25 @@ RuntimePage::RuntimePage(RuntimeController& runtime) : m_runtime(runtime)
     m_feedback->setWrap(true);
     design::style(*m_feedback, design::TextStyle::Secondary);
 
+    auto* trayCard = body->addChild<design::Surface>();
+    trayCard->setMargins(Margins::all(design::spaceMedium));
+    auto* trayRow = trayCard->addChild<Row>();
+    trayRow->setLayoutHints(design::fillWidth);
+    trayRow->setSpacing(design::spaceMedium);
+    auto* trayLabels = trayRow->addChild<Column>();
+    trayLabels->setSpacing(4);
+    trayLabels->setLayoutHints(design::fillWidth);
+    design::style(*trayLabels->addChild<Label>("Tray Bayu"), design::TextStyle::Section);
+    m_trayDetail = trayLabels->addChild<Label>();
+    m_trayDetail->setWrap(true);
+    design::style(*m_trayDetail, design::TextStyle::Secondary);
+    m_trayButton = design::addButton(*trayRow, "Aktifkan tray", "system-run-symbolic");
+    m_trayButton->onClicked = [this] {
+        if (onTrayRequested)
+            onTrayRequested();
+    };
+    setTrayStatus(false);
+
     auto* properties = body->addChild<design::Surface>();
     m_properties = properties;
     properties->setMargins(Margins::all(design::spaceLarge));
@@ -97,6 +117,16 @@ RuntimePage::RuntimePage(RuntimeController& runtime) : m_runtime(runtime)
         design::style(*m_values[i], design::TextStyle::Body);
     }
     update();
+}
+
+void RuntimePage::setTrayStatus(bool active, std::string detail, bool starting)
+{
+    if (detail.empty())
+        detail = active ? "Kelola sesi dari panel Bayu saat jendela ditutup." : "Akses kontrol Android dari panel Bayu.";
+    m_trayDetail->setText(std::move(detail));
+    m_trayButton->setAction(active ? "Tray aktif" : "Aktifkan tray",
+        active ? "emblem-ok-symbolic" : "system-run-symbolic", design::ActionTone::Secondary);
+    m_trayButton->setEnabled(!active && !starting);
 }
 
 void RuntimePage::update()

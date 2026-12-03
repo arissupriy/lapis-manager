@@ -3,6 +3,8 @@
 #pragma once
 
 #include <array>
+#include <functional>
+#include <string>
 
 #include "ui/scroll_view.h"
 
@@ -24,6 +26,8 @@ class RuntimePage : public bayu::ui::ScrollView
 public:
     explicit RuntimePage(RuntimeController& runtime);
     void update();
+    void setTrayStatus(bool active, std::string detail = {}, bool starting = false);
+    std::function<void()> onTrayRequested;
 
 private:
     RuntimeController& m_runtime;
@@ -35,6 +39,8 @@ private:
     design::ActionButton* m_pause;
     bayu::ui::Button* m_restart;
     bayu::ui::Button* m_stop;
+    design::ActionButton* m_trayButton;
+    bayu::ui::Label* m_trayDetail;
     bayu::ui::Column* m_properties;
     std::array<bayu::ui::Label*, 3> m_values{};
 };

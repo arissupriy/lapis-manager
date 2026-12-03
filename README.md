@@ -43,7 +43,7 @@ Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan im
 | 5. Diagnostik · dasar tersedia | Lihat versi LAPIS, baca properti, sambungkan ADB, serta ambil dan salin hingga 200 baris log dari Doctor. Akses shell dan alat debug Binder menyusul. | `version`, `adb connect`, `logcat`, `prop get`, `shell`, `debug services`, `debug app-id`, `debug call` |
 | 6. Pemeliharaan runtime | Hubungkan pemasangan manual LAPIS dan pencopotan komponen runtime. Untuk IGN berbasis RPM, gunakan alur pengelolaan paket sistem. | `install`, `uninstall` |
 
-Setelah kontrol sesi dan pengelolaan aplikasi stabil, gunakan kontrol tersebut pada tray Bayu melalui D-Bus `StatusNotifierItem`. Tray menampilkan status Android dan aksi cepat, lalu membuka jendela lengkap saat diminta. Sasaran awal saat jendela tertutup adalah paling banyak 10 MB PSS dan CPU mendekati nol saat idle.
+Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bayu melalui D-Bus `StatusNotifierItem`. Menu tray menyediakan aksi sesuai keadaan sesi, **Buka Lapis Manager**, dan **Keluar dari tray**. Proses `lapis-manager-tray` tetap hidup saat jendela ditutup dan mengikuti perubahan sesi dari systemd. Sasaran saat idle dengan jendela tertutup adalah paling banyak 10 MB PSS untuk proses tray dan CPU mendekati nol.
 
 Integrasi berikutnya mencakup preset aplikasi dan asosiasi MIME, tautan Android ke browser Linux, balasan notifikasi, profil terpisah, dan auto-freeze saat jendela Android terakhir ditutup. Perubahan yang memerlukan dukungan LAPIS atau Bayu bisa diajukan ke upstream setelah diuji.
 

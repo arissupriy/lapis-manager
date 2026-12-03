@@ -39,6 +39,12 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(${PROJECT_NAME} PRIVATE LAPIS_MANAGER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE Bayu::Toolkit)
 
+add_executable(lapis-manager-tray src/tray_main.cpp src/runtime_controller.cpp)
+target_compile_features(lapis-manager-tray PRIVATE cxx_std_20)
+set_target_properties(lapis-manager-tray PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(lapis-manager-tray PRIVATE Bayu::ToolkitBase)
+add_dependencies(${PROJECT_NAME} lapis-manager-tray)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(runtime-controller-test tests/runtime_controller_test.cpp src/runtime_controller.cpp)
@@ -61,7 +67,7 @@ if(BUILD_TESTING)
     add_test(NAME display-settings COMMAND display-settings-test)
 endif()
 
-install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS ${PROJECT_NAME} lapis-manager-tray RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(PROGRAMS "${importer}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
 install(FILES data/lapis-manager.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.lapis-manager.import.policy"

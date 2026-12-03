@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: MIT
 
 #include <array>
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <string_view>
 #include <utility>
 
 #include "apps_page.h"
+#include "base/dbus.h"
+#include "base/event_loop.h"
+#include "base/process.h"
 #include "design.h"
 #include "display_page.h"
 #include "doctor_page.h"
 #include "import_page.h"
 #include "runtime_controller.h"
 #include "runtime_page.h"
+#include "tray_ids.h"
 #include "ui/application.h"
 #include "ui/icon.h"
 #include "ui/label.h"
@@ -36,6 +42,14 @@ int main(int argc, char** argv)
 
     bayu::ui::Application application(argc, argv);
     application.setApplicationId("lapis-manager");
+    using namespace bayu::base::dbus;
+    using namespace std::chrono_literals;
+    auto* bus = application.platform() == bayu::ui::Application::Platform::Wayland ? application.sessionBus() : nullptr;
+    if (bus && !bus->requestName(tray::windowService)) {
+        Proxy running(bus, tray::windowService, tray::windowPath, tray::windowService);
+        running.setTimeout(2s);
+        return running.call("Activate", application.takeActivationToken()) ? 0 : 1;
+    }
     design::installTheme();
 
     RuntimeController runtime(application.loop());
@@ -45,6 +59,12 @@ int main(int argc, char** argv)
     window.resize({1040, 700});
     window.setBackgroundColor(bayu::ui::ColorRecipe(design::Color::Canvas));
     window.onCloseRequested = [&application] { application.quit(); };
+    std::unique_ptr<Object> activation;
+    if (bus) {
+        activation = std::make_unique<Object>(bus, tray::windowPath, tray::windowService);
+        activation->addMethod("Activate", [&window](const std::string& token) { window.activate(token); });
+        activation->publish();
+    }
 
     auto content = std::make_unique<bayu::ui::Column>();
     auto* chrome = content->addChild<design::Surface>(design::SurfaceType::Chrome);
@@ -85,6 +105,33 @@ int main(int argc, char** argv)
     importer->setLayoutHints(design::fill);
     auto* runtimePage = pages->addChild<RuntimePage>(runtime);
     runtimePage->setLayoutHints(design::fill);
+    bool trayRunning = false;
+    NameWatch trayWatch;
+    if (bus) {
+        trayWatch = bus->watchName(tray::service, [&](const std::string& owner) {
+            trayRunning = !owner.empty();
+            runtimePage->setTrayStatus(trayRunning);
+        });
+    }
+    runtimePage->onTrayRequested = [&] {
+        if (!bus) {
+            runtimePage->setTrayStatus(false, "D-Bus desktop tidak tersedia.");
+            return;
+        }
+        std::error_code error;
+        const auto current = std::filesystem::read_symlink("/proc/self/exe", error);
+        const auto helper = current.parent_path() / tray::executable;
+        if (error || !std::filesystem::is_regular_file(helper, error) ||
+            bayu::base::Process::startDetached(helper.string()) < 0) {
+            runtimePage->setTrayStatus(false, "Biner tray belum tersedia. Periksa pemasangan Lapis Manager.");
+            return;
+        }
+        runtimePage->setTrayStatus(false, "Menghubungkan ke panel Bayu…", true);
+        application.loop().startTimer(3s, false, [&, runtimePage] {
+            if (!trayRunning)
+                runtimePage->setTrayStatus(false, "Tray gagal terhubung ke panel Bayu.");
+        });
+    };
     auto* apps = pages->addChild<AppsPage>(window, application.loop(), runtime);
     apps->setLayoutHints(design::fill);
     auto* display = pages->addChild<DisplayPage>(application.loop());
