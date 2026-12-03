@@ -39,16 +39,16 @@ ImportPage::ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop)
     actions->setLayoutHints(design::fillWidth);
     actions->setSpacing(design::spaceSmall);
     actions->addStretch();
-    m_import = design::addButton(*actions, "Impor image");
-    m_import->onClicked = [this] { importImages(); };
-    m_cancel = design::addButton(*actions, "Batalkan");
+    m_cancel = design::addButton(*actions, "Batalkan", "window-close-symbolic");
     m_cancel->onClicked = [this] {
         m_cancelRequested = true;
         m_cancel->setEnabled(false);
         setStatus("Membatalkan impor…");
         m_importer.closeStandardInput();
     };
-    m_start = design::addButton(*actions, "Mulai Android");
+    m_import = design::addButton(*actions, "Impor image", "document-import-symbolic", design::ActionTone::Primary);
+    m_import->onClicked = [this] { importImages(); };
+    m_start = design::addButton(*actions, "Mulai Android", "media-playback-start-symbolic", design::ActionTone::Primary);
     m_start->onClicked = [this] {
         if (onStartRequested)
             onStartRequested();
@@ -106,12 +106,12 @@ void ImportPage::addPicker(bayu::ui::Column& body, std::size_t index, const char
     picker.selected->setLayoutHints(design::fillWidth);
     picker.selected->setElide(Label::Elide::Middle);
     design::style(*picker.selected, design::TextStyle::Secondary);
-    auto* download = design::addButton(*row, "Unduh di browser");
+    auto* download = design::addButton(*row, "Unduh di browser", "folder-download-symbolic");
     download->onClicked = [this, url] {
         if (bayu::base::Process::startDetached("xdg-open", {url}) < 0)
             setStatus("Browser tidak dapat dibuka.");
     };
-    picker.choose = design::addButton(*row, "Pilih ZIP…");
+    picker.choose = design::addButton(*row, "Pilih ZIP…", "folder-open-symbolic");
     picker.choose->onClicked = [this, index, title] {
         m_currentPicker = index;
         m_chooser.setTitle(std::string("Pilih ZIP ") + title);
@@ -124,6 +124,7 @@ void ImportPage::updateControls()
     const bool busy = m_importer.isRunning();
     for (auto& picker : m_pickers)
         picker.choose->setEnabled(!busy && !m_done);
+    m_import->setVisible(!m_done);
     m_import->setEnabled(!busy && !m_done && !m_pickers[0].path.empty() && !m_pickers[1].path.empty());
     m_cancel->setVisible(busy);
     m_cancel->setEnabled(busy && !m_cancelRequested);

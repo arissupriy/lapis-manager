@@ -11,6 +11,7 @@
 
 namespace bayu::ui {
 class Label;
+class ThemeIcon;
 }
 
 namespace design {
@@ -19,7 +20,7 @@ inline constexpr double spaceSmall = 8;
 inline constexpr double spaceMedium = 16;
 inline constexpr double spaceLarge = 24;
 inline constexpr double pagePadding = 28;
-inline constexpr double controlHeight = 40;
+inline constexpr double controlHeight = 44;
 inline constexpr bayu::ui::LayoutHints fillWidth{.fillWidth = true, .margins = {}};
 inline constexpr bayu::ui::LayoutHints fill{.fillWidth = true, .fillHeight = true, .margins = {}};
 
@@ -44,16 +45,54 @@ enum class Color : std::uint16_t {
     NavigationHover,
     NavigationSelected,
     NavigationText,
+    ActionPrimaryFill,
+    ActionPrimaryText,
+    ActionBorder,
+    ActionWarningBorder,
+    ActionDangerBorder,
+    ActionDisabledFill,
+    ActionDisabledText,
 };
 
 enum class SurfaceType { Card, Chrome, Hero, HeroIcon };
 enum class Tone { Neutral, Success, Warning, Error };
+enum class ActionTone { Secondary, Primary, Warning, Danger };
 enum class TextStyle { Title, Section, Body, Secondary, HeroTitle, HeroDescription };
 
 void installTheme();
 void style(bayu::ui::Label& label, TextStyle textStyle);
-bayu::ui::Button* addButton(bayu::ui::Row& row, std::string label);
 bayu::ui::Label* addHero(bayu::ui::Column& page, const char* icon, const char* title, const char* description = "");
+
+class ActionButton : public bayu::ui::Button
+{
+public:
+    ActionButton(const char* text, const char* icon, ActionTone tone);
+    void setAction(const char* text, const char* icon, ActionTone tone);
+    bayu::ui::SizeF sizeHint() const override;
+
+protected:
+    void layout() override;
+    void paint(bayu::ui::Painter& painter) override;
+    void enabledChanged() override;
+    void hoverChanged() override;
+    void pointerPress(const bayu::ui::PointerEvent& event) override;
+    void pointerRelease(const bayu::ui::PointerEvent& event) override;
+    bool keyPress(const bayu::ui::KeyEvent& event) override;
+    bool keyRelease(const bayu::ui::KeyEvent& event) override;
+    void focusOut() override;
+
+private:
+    void updateForeground();
+
+    bayu::ui::Row* m_content;
+    bayu::ui::ThemeIcon* m_icon;
+    bayu::ui::Label* m_label;
+    ActionTone m_tone;
+    bool m_pointerDown = false;
+    bool m_keyDown = false;
+};
+
+ActionButton* addButton(bayu::ui::Row& row, const char* text, const char* icon, ActionTone tone = ActionTone::Secondary);
 
 class Surface : public bayu::ui::Column
 {

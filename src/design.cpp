@@ -7,6 +7,7 @@
 
 #include "ui/button.h"
 #include "ui/color_provider.h"
+#include "ui/event.h"
 #include "ui/icon.h"
 #include "ui/label.h"
 #include "ui/painter.h"
@@ -18,6 +19,7 @@ using namespace bayu::ui;
 
 constexpr double cardRadius = 14;
 constexpr double iconRadius = 12;
+constexpr double actionRadius = 8;
 
 struct BadgeColors {
     Color fill;
@@ -29,6 +31,19 @@ constexpr std::array badgeColors{
     BadgeColors{Color::SuccessFill, Color::SuccessText},
     BadgeColors{Color::WarningFill, Color::WarningText},
     BadgeColors{Color::ErrorFill, Color::ErrorText},
+};
+
+struct ActionColors {
+    Color fill;
+    Color text;
+    Color border;
+};
+
+constexpr std::array actionColors{
+    ActionColors{Color::Card, Color::NeutralText, Color::ActionBorder},
+    ActionColors{Color::ActionPrimaryFill, Color::ActionPrimaryText, Color::ActionPrimaryFill},
+    ActionColors{Color::WarningFill, Color::WarningText, Color::ActionWarningBorder},
+    ActionColors{Color::ErrorFill, Color::ErrorText, Color::ActionDangerBorder},
 };
 
 } // namespace
@@ -59,6 +74,13 @@ void installTheme()
         mixer[Color::NavigationHover] = color(0xEDF3FA, 0x263345);
         mixer[Color::NavigationSelected] = color(0xDBE9FA, 0x2D4463);
         mixer[Color::NavigationText] = color(0x213B59, 0xE6EFFB);
+        mixer[Color::ActionPrimaryFill] = color(0x1B52AA, 0x90BBFF);
+        mixer[Color::ActionPrimaryText] = color(0xFFFFFF, 0x102441);
+        mixer[Color::ActionBorder] = color(0x78889C, 0x6D7F97);
+        mixer[Color::ActionWarningBorder] = color(0xA37126, 0xC4974D);
+        mixer[Color::ActionDangerBorder] = color(0xAF5864, 0xC87784);
+        mixer[Color::ActionDisabledFill] = color(0xE8EDF4, 0x293441);
+        mixer[Color::ActionDisabledText] = color(0x57677A, 0x9CAEC1);
     });
 }
 
@@ -92,11 +114,130 @@ void style(Label& label, TextStyle textStyle)
     }
 }
 
-Button* addButton(Row& row, std::string label)
+ActionButton::ActionButton(const char* text, const char* icon, ActionTone tone)
+    : m_content(addChild<Row>()), m_icon(m_content->addChild<ThemeIcon>(icon, 16)),
+      m_label(m_content->addChild<Label>(text)), m_tone(tone)
 {
-    auto* button = row.addChild<Button>(std::move(label));
-    button->setLayoutHints({.preferredHeight = controlHeight, .margins = {}});
-    return button;
+    setName(text);
+    setTracksHover(true);
+    m_content->setMargins({15, 0, 15, 0});
+    m_content->setSpacing(spaceSmall);
+    m_label->setFontSize(13);
+    m_label->setWeight(650);
+    m_label->setFadesWhenDisabled(false);
+    updateForeground();
+}
+
+void ActionButton::setAction(const char* text, const char* icon, ActionTone tone)
+{
+    if (m_tone == tone && m_label->text() == text && m_icon->iconName() == icon)
+        return;
+    m_tone = tone;
+    setName(text);
+    m_label->setText(text);
+    m_icon->setIconName(icon);
+    updateForeground();
+}
+
+SizeF ActionButton::sizeHint() const
+{
+    return {m_content->sizeHint().width, controlHeight};
+}
+
+void ActionButton::layout()
+{
+    Button::layout();
+    const auto rect = localRect();
+    const auto contentWidth = m_content->sizeHint().width;
+    m_content->setGeometry({(rect.width - contentWidth) / 2, 0, contentWidth, rect.height});
+}
+
+void ActionButton::paint(Painter& painter)
+{
+    const auto rect = localRect();
+    const RectF face{3, 3, rect.width - 6, rect.height - 6};
+    const auto [fill, text, border] = actionColors[static_cast<std::size_t>(m_tone)];
+    if (isEnabled()) {
+        painter.drawRoundedRect(face, {actionRadius, 0, Corners::Circular}, color(fill), 1, color(border));
+        if (m_keyDown || (isHovered() && m_pointerDown))
+            painter.fillRoundedRect(face, actionRadius, color(text).withAlpha(0.14));
+        else if (isHovered())
+            painter.fillRoundedRect(face, actionRadius, color(text).withAlpha(0.07));
+    } else {
+        painter.fillRoundedRect(face, actionRadius, color(Color::ActionDisabledFill));
+    }
+    if (hasVisibleFocus())
+        painter.strokeRoundedRect(rect, actionRadius + 3, color(ColorId::ButtonFocusRing), 2);
+}
+
+void ActionButton::updateForeground()
+{
+    const auto text = isEnabled() ? actionColors[static_cast<std::size_t>(m_tone)].text : Color::ActionDisabledText;
+    m_label->setColor(ColorRecipe(text));
+    m_icon->setColor(ColorRecipe(text));
+    requestPaint();
+}
+
+void ActionButton::enabledChanged()
+{
+    Button::enabledChanged();
+    if (!isEnabled()) {
+        m_pointerDown = false;
+        m_keyDown = false;
+    }
+    updateForeground();
+}
+
+void ActionButton::hoverChanged()
+{
+    requestPaint();
+}
+
+void ActionButton::pointerPress(const PointerEvent& event)
+{
+    if (event.button == MouseButton::Left) {
+        m_pointerDown = true;
+        requestPaint();
+    }
+    Button::pointerPress(event);
+}
+
+void ActionButton::pointerRelease(const PointerEvent& event)
+{
+    if (event.button == MouseButton::Left) {
+        m_pointerDown = false;
+        requestPaint();
+    }
+    Button::pointerRelease(event);
+}
+
+bool ActionButton::keyPress(const KeyEvent& event)
+{
+    const bool handled = Button::keyPress(event);
+    if (handled && isEnabled()) {
+        m_keyDown = true;
+        requestPaint();
+    }
+    return handled;
+}
+
+bool ActionButton::keyRelease(const KeyEvent& event)
+{
+    m_keyDown = false;
+    requestPaint();
+    return Button::keyRelease(event);
+}
+
+void ActionButton::focusOut()
+{
+    m_keyDown = false;
+    Button::focusOut();
+    requestPaint();
+}
+
+ActionButton* addButton(Row& row, const char* text, const char* icon, ActionTone tone)
+{
+    return row.addChild<ActionButton>(text, icon, tone);
 }
 
 Label* addHero(Column& page, const char* icon, const char* title, const char* description)

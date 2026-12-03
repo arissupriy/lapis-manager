@@ -15,6 +15,7 @@ class Label;
 }
 
 namespace design {
+class ActionButton;
 class Badge;
 }
 
@@ -31,7 +32,7 @@ private:
     bayu::ui::Label* m_feedback;
     bayu::ui::Button* m_refresh;
     bayu::ui::Button* m_start;
-    bayu::ui::Button* m_pause;
+    design::ActionButton* m_pause;
     bayu::ui::Button* m_restart;
     bayu::ui::Button* m_stop;
     bayu::ui::Column* m_properties;

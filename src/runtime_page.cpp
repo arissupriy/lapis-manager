@@ -53,22 +53,22 @@ RuntimePage::RuntimePage(RuntimeController& runtime) : m_runtime(runtime)
     design::style(*header->addChild<Label>("Kontrol sesi"), design::TextStyle::Section);
     m_state = header->addChild<design::Badge>("");
     header->addStretch();
-    m_refresh = design::addButton(*header, "Perbarui status");
+    m_refresh = design::addButton(*header, "Perbarui status", "view-refresh-symbolic");
     m_refresh->onClicked = [this] { m_runtime.refresh(); };
 
     auto* actions = controls->addChild<Row>();
     actions->setLayoutHints(design::fillWidth);
     actions->setSpacing(design::spaceSmall);
-    m_start = design::addButton(*actions, "Mulai Android");
+    m_start = design::addButton(*actions, "Mulai Android", "media-playback-start-symbolic", design::ActionTone::Primary);
     m_start->onClicked = [this] { m_runtime.perform(RuntimeAction::Start); };
-    m_pause = design::addButton(*actions, "Jeda");
-    m_pause->setLayoutHints({.preferredWidth = 100, .preferredHeight = design::controlHeight, .margins = {}});
+    m_pause = design::addButton(*actions, "Jeda", "media-playback-pause-symbolic", design::ActionTone::Warning);
+    m_pause->setLayoutHints({.preferredWidth = 120, .margins = {}});
     m_pause->onClicked = [this] {
         m_runtime.perform(m_runtime.status().state == RuntimeState::Frozen ? RuntimeAction::Resume : RuntimeAction::Freeze);
     };
-    m_restart = design::addButton(*actions, "Mulai ulang");
+    m_restart = design::addButton(*actions, "Mulai ulang", "system-reboot-symbolic");
     m_restart->onClicked = [this] { m_runtime.perform(RuntimeAction::Restart); };
-    m_stop = design::addButton(*actions, "Hentikan");
+    m_stop = design::addButton(*actions, "Hentikan", "media-playback-stop-symbolic", design::ActionTone::Danger);
     m_stop->onClicked = [this] { m_runtime.perform(RuntimeAction::Stop); };
 
     m_feedback = controls->addChild<Label>();
@@ -107,7 +107,15 @@ void RuntimePage::update()
     m_state->setStatus(presentation.state, presentation.tone);
 
     const bool frozen = current.state == RuntimeState::Frozen;
-    m_pause->setText(frozen ? "Lanjutkan" : "Jeda");
+    const bool active = current.state == RuntimeState::Running || frozen;
+    if (frozen)
+        m_pause->setAction("Lanjutkan", "media-playback-start-symbolic", design::ActionTone::Primary);
+    else
+        m_pause->setAction("Jeda", "media-playback-pause-symbolic", design::ActionTone::Warning);
+    m_start->setVisible(!active);
+    m_pause->setVisible(active);
+    m_restart->setVisible(active);
+    m_stop->setVisible(active);
     m_pause->setEnabled(m_runtime.canPerform(frozen ? RuntimeAction::Resume : RuntimeAction::Freeze));
     m_start->setEnabled(m_runtime.canPerform(RuntimeAction::Start));
     m_restart->setEnabled(m_runtime.canPerform(RuntimeAction::Restart));

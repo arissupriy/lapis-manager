@@ -45,13 +45,13 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop)
     auto* title = bar->addChild<Label>("Diagnostik sistem");
     design::style(*title, design::TextStyle::Section);
     bar->addStretch();
-    m_import = design::addButton(*bar, "Impor image");
+    m_import = design::addButton(*bar, "Impor image", "document-import-symbolic", design::ActionTone::Primary);
     m_import->setVisible(false);
     m_import->onClicked = [this] {
         if (onImportRequested)
             onImportRequested();
     };
-    m_run = design::addButton(*bar, "Periksa ulang");
+    m_run = design::addButton(*bar, "Periksa ulang", "view-refresh-symbolic");
     m_run->onClicked = [this] { run(); };
 
     auto* results = body->addChild<design::Surface>();
