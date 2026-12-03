@@ -24,6 +24,8 @@
 
 namespace {
 
+constexpr char applicationName[] = "Lapis Manager";
+
 struct Status {
     const char* label;
     design::Tone tone;
@@ -57,7 +59,7 @@ std::string_view statusField(std::string_view output, std::string_view prefix)
 int main(int argc, char** argv)
 {
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
-        std::puts("Lapis Tools " LAPIS_TOOLS_VERSION);
+        std::printf("%s %s\n", applicationName, LAPIS_TOOLS_VERSION);
         return 0;
     }
 
@@ -66,7 +68,7 @@ int main(int argc, char** argv)
     design::installTheme();
 
     bayu::ui::Window window;
-    window.setTitle("Lapis Tools");
+    window.setTitle(applicationName);
     window.setMinimumSize({610, 450});
     window.resize({900, 670});
     window.setBackgroundColor(bayu::ui::ColorRecipe(design::Color::Canvas));
@@ -84,7 +86,7 @@ int main(int argc, char** argv)
     headerContent->setSpacing(design::spaceSmall);
     auto* appIcon = headerContent->addChild<bayu::ui::ThemeIcon>("phone-symbolic", 19);
     appIcon->setColor(bayu::ui::ColorRecipe(bayu::ui::ColorId::Highlight));
-    auto* title = headerContent->addChild<bayu::ui::Label>("Lapis Tools");
+    auto* title = headerContent->addChild<bayu::ui::Label>(applicationName);
     design::style(*title, design::TextStyle::Title);
 
     auto* navigation = chrome->addChild<bayu::ui::Row>();

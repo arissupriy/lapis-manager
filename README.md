@@ -1,6 +1,6 @@
-# Lapis Tools
+# Lapis Manager
 
-Lapis Tools adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS tetap dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime.
+Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-tools`.
 
 Tab **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`. Saat image belum terpasang, tombol **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Tab **Status** menampilkan keadaan kontainer melalui `lapis status`.
 

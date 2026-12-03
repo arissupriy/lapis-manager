@@ -46,7 +46,7 @@ func main() {
 func run() error {
 	uid, err := strconv.ParseUint(os.Getenv("PKEXEC_UID"), 10, 32)
 	if os.Geteuid() != 0 || err != nil || uid == 0 {
-		return errors.New("Pengimpor memerlukan otorisasi administrator dari Lapis Tools.")
+		return errors.New("Pengimpor memerlukan otorisasi administrator dari Lapis Manager.")
 	}
 	if len(os.Args) != 3 {
 		return errors.New("Pilih satu ZIP system GAPPS dan satu ZIP vendor MAINLINE.")

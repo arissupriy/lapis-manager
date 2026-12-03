@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Lapis Tools
+Name=Lapis Manager
 Comment=Check LAPIS readiness and import Android images
 Comment[id]=Periksa kesiapan LAPIS dan impor image Android
 Exec=lapis-tools

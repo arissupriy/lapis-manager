@@ -148,7 +148,7 @@ void ImportPage::updateControls()
 void ImportPage::importImages()
 {
     if (::access(ImageImporter, X_OK) != 0) {
-        setStatus("Pasang Lapis Tools beserta pengimpor sistem untuk mengaktifkan impor.");
+        setStatus("Pasang Lapis Manager beserta pengimpor sistem untuk mengaktifkan impor.");
         return;
     }
     m_cancelRequested = false;
