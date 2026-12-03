@@ -28,7 +28,7 @@ add_custom_command(
 add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 
 add_executable(${PROJECT_NAME}
-    src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp
+    src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
     src/runtime_controller.cpp src/runtime_page.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
@@ -46,6 +46,12 @@ if(BUILD_TESTING)
     set_target_properties(runtime-controller-test PROPERTIES CXX_EXTENSIONS OFF)
     target_link_libraries(runtime-controller-test PRIVATE Bayu::ToolkitBase)
     add_test(NAME runtime-controller COMMAND runtime-controller-test)
+
+    add_executable(app-catalog-test tests/app_catalog_test.cpp src/app_catalog.cpp)
+    target_include_directories(app-catalog-test PRIVATE src)
+    target_compile_features(app-catalog-test PRIVATE cxx_std_20)
+    set_target_properties(app-catalog-test PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME app-catalog COMMAND app-catalog-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

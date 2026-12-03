@@ -6,6 +6,7 @@
 #include <string_view>
 #include <utility>
 
+#include "apps_page.h"
 #include "design.h"
 #include "doctor_page.h"
 #include "import_page.h"
@@ -67,6 +68,7 @@ int main(int argc, char** argv)
     navigation->setSpacing(6);
     const std::array tabs{
         navigation->addChild<design::NavigationButton>("Runtime", "phone-symbolic"),
+        navigation->addChild<design::NavigationButton>("Aplikasi", "view-grid-symbolic"),
         navigation->addChild<design::NavigationButton>("Doctor", "utilities-system-monitor-symbolic"),
         navigation->addChild<design::NavigationButton>("Impor image", "folder-download-symbolic"),
     };
@@ -80,23 +82,32 @@ int main(int argc, char** argv)
     importer->setLayoutHints(design::fill);
     auto* runtimePage = pages->addChild<RuntimePage>(runtime);
     runtimePage->setLayoutHints(design::fill);
+    auto* apps = pages->addChild<AppsPage>(window, application.loop(), runtime);
+    apps->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
-    runtime.onChanged = [runtimePage] { runtimePage->update(); };
+    runtime.onChanged = [runtimePage, apps] {
+        runtimePage->update();
+        apps->updateRuntime();
+    };
 
     const auto showPage = [&](std::size_t index) {
         runtimePage->setVisible(index == 0);
-        doctor->setVisible(index == 1);
-        importer->setVisible(index == 2);
+        apps->setVisible(index == 1);
+        doctor->setVisible(index == 2);
+        importer->setVisible(index == 3);
         for (std::size_t i = 0; i < tabs.size(); ++i)
             tabs[i]->setSelected(i == index);
         if (index == 0)
             runtime.refresh();
         if (index == 1)
+            apps->enter();
+        if (index == 2)
             doctor->run();
     };
     for (std::size_t i = 0; i < tabs.size(); ++i)
         tabs[i]->onClicked = [&, i] { showPage(i); };
-    doctor->onImportRequested = [&] { showPage(2); };
+    apps->onRuntimeRequested = [&] { showPage(0); };
+    doctor->onImportRequested = [&] { showPage(3); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
     importer->onStartRequested = [&] {
         showPage(0);
