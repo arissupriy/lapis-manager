@@ -30,7 +30,7 @@ add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 add_executable(${PROJECT_NAME}
     src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
-    src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp
+    src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp src/access_page.cpp src/access_details.cpp
     src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp src/app_details_dialog.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
@@ -84,6 +84,13 @@ if(BUILD_TESTING)
     target_compile_features(active-apps-metrics-test PRIVATE cxx_std_20)
     set_target_properties(active-apps-metrics-test PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME active-apps-metrics COMMAND active-apps-metrics-test)
+
+    add_executable(access-details-test tests/access_details_test.cpp src/access_details.cpp)
+    target_include_directories(access-details-test PRIVATE src)
+    target_compile_features(access-details-test PRIVATE cxx_std_20)
+    set_target_properties(access-details-test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(access-details-test PRIVATE Bayu::ToolkitBase)
+    add_test(NAME access-details COMMAND access-details-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} lapis-manager-tray RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

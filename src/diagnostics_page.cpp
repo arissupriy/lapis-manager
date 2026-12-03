@@ -108,12 +108,13 @@ DiagnosticsPage::DiagnosticsPage(bayu::base::EventLoop& loop, RuntimeController&
     adbLabel->setLayoutHints(design::fillWidth);
     adbLabel->setSpacing(4);
     design::style(*adbLabel->addChild<Label>("Sambungan ADB"), design::TextStyle::Section);
-    auto* adbHint = adbLabel->addChild<Label>("Otorisasi kunci ADB komputer ini.");
+    auto* adbHint = adbLabel->addChild<Label>("Periksa status atau sambungkan ADB untuk sesi LAPIS.");
     design::style(*adbHint, design::TextStyle::Secondary);
     adbHint->setWrap(true);
-    m_connect = design::addButton(*connection, "Sambungkan", "network-wired-symbolic");
-    m_connect->onClicked = [this] { start(Job::Adb, lapisProgram, {"adb", "connect"}); };
-    m_adbResult = feedback(*adb);
+    design::addButton(*connection, "Izin & Akses", "security-high-symbolic")->onClicked = [this] {
+        if (onAccessRequested)
+            onAccessRequested();
+    };
 
     auto* logs = body->addChild<design::Surface>();
     logs->setMargins(Margins::all(design::spaceMedium));
@@ -166,7 +167,6 @@ void DiagnosticsPage::updateControls()
     const bool running = ready();
     const bool idle = m_job == Job::Idle;
     m_read->setEnabled(running && idle && !m_property->text().empty());
-    m_connect->setEnabled(running && idle);
     m_readLog->setEnabled(running && idle);
     m_property->setEnabled(idle);
     m_runtimeStatus->parent()->setVisible(!running);
@@ -182,8 +182,6 @@ void DiagnosticsPage::start(Job job, const char* program, const std::vector<std:
     m_job = job;
     if (job == Job::Property)
         showStatus(*m_propertyResult, "Membaca properti…");
-    else if (job == Job::Adb)
-        showStatus(*m_adbResult, "Menyambungkan ADB…");
     else if (job == Job::Log)
         showStatus(*m_logResult, "Menunggu otorisasi untuk membaca log…");
     if (!m_process.start(program, args)) {
@@ -207,12 +205,6 @@ void DiagnosticsPage::finished(int code, bool crashed)
         if (output.empty())
             output = success ? "Properti tidak memiliki nilai." : "Properti gagal dibaca.";
         showStatus(*m_propertyResult, std::move(output), !success);
-    } else if (job == Job::Adb) {
-        if (!success && output.find("adb not found") != std::string::npos)
-            output = "ADB belum tersedia. Pasang paket android-tools dari pengelola paket.";
-        if (output.empty())
-            output = success ? "ADB tersambung." : "ADB gagal tersambung.";
-        showStatus(*m_adbResult, std::move(output), !success);
     } else if (success) {
         m_logs->setText(std::move(output));
         const bool hasLogs = !m_logs->text().empty();

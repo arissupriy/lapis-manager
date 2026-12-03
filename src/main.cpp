@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "access_page.h"
 #include "apps_page.h"
 #include "base/dbus.h"
 #include "base/event_loop.h"
@@ -30,7 +31,7 @@
 namespace {
 
 constexpr char applicationName[] = "Lapis Manager";
-enum class Page { Runtime, Monitor, Apps, Display, Doctor, Import };
+enum class Page { Runtime, Monitor, Apps, Access, Display, Doctor, Import };
 
 } // namespace
 
@@ -93,6 +94,7 @@ int main(int argc, char** argv)
         navigation->addChild<design::NavigationButton>("Runtime", "phone-symbolic"),
         navigation->addChild<design::NavigationButton>("Monitor", "speedometer-symbolic"),
         navigation->addChild<design::NavigationButton>("Aplikasi", "view-grid-symbolic"),
+        navigation->addChild<design::NavigationButton>("Izin & Akses", "security-high-symbolic"),
         navigation->addChild<design::NavigationButton>("Tampilan", "video-display-symbolic"),
         navigation->addChild<design::NavigationButton>("Doctor", "utilities-system-monitor-symbolic"),
         navigation->addChild<design::NavigationButton>("Impor image", "folder-download-symbolic"),
@@ -136,15 +138,18 @@ int main(int argc, char** argv)
     };
     auto* apps = pages->addChild<AppsPage>(window, application.loop(), runtime);
     apps->setLayoutHints(design::fill);
+    auto* access = pages->addChild<AccessPage>(application.loop(), runtime);
+    access->setLayoutHints(design::fill);
     auto* display = pages->addChild<DisplayPage>(application.loop());
     display->setLayoutHints(design::fill);
     auto* monitor = pages->addChild<MonitorPage>(application.loop(), runtime);
     monitor->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
-    runtime.onChanged = [runtimePage, apps, doctor] {
+    runtime.onChanged = [runtimePage, apps, doctor, access] {
         runtimePage->update();
         apps->updateRuntime();
         doctor->updateRuntime();
+        access->updateRuntime();
     };
 
     const auto showPage = [&](Page page) {
@@ -152,6 +157,7 @@ int main(int argc, char** argv)
         monitor->setVisible(page == Page::Monitor);
         monitor->setMonitoring(page == Page::Monitor);
         apps->setVisible(page == Page::Apps);
+        access->setVisible(page == Page::Access);
         display->setVisible(page == Page::Display);
         doctor->setVisible(page == Page::Doctor);
         importer->setVisible(page == Page::Import);
@@ -161,6 +167,8 @@ int main(int argc, char** argv)
             runtime.refresh();
         if (page == Page::Apps)
             apps->enter();
+        if (page == Page::Access)
+            access->enter();
         if (page == Page::Display)
             display->refresh();
         if (page == Page::Doctor)
@@ -171,6 +179,7 @@ int main(int argc, char** argv)
     apps->onRuntimeRequested = [&] { showPage(Page::Runtime); };
     display->onRuntimeRequested = [&] { showPage(Page::Runtime); };
     doctor->onRuntimeRequested = [&] { showPage(Page::Runtime); };
+    doctor->onAccessRequested = [&] { showPage(Page::Access); };
     doctor->onImportRequested = [&] { showPage(Page::Import); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
     importer->onStartRequested = [&] {

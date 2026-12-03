@@ -25,6 +25,7 @@ public:
     void updateRuntime();
     std::function<void()> onImportRequested;
     std::function<void()> onRuntimeRequested;
+    std::function<void()> onAccessRequested;
 
 private:
     void showResults(int exitCode, bool crashed);

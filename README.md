@@ -2,7 +2,7 @@
 
 Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-manager`.
 
-**Runtime** adalah halaman awal untuk melihat dan mengendalikan sesi Android. **Monitor** menampilkan CPU, RAM, dan I/O disk kontainer. **Aplikasi** menampilkan aplikasi yang bisa dibuka dan paket pengguna yang terpasang. **Tampilan** mengatur skala dan jendela Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE.
+**Runtime** adalah halaman awal untuk melihat dan mengendalikan sesi Android. **Monitor** menampilkan CPU, RAM, dan I/O disk kontainer. **Aplikasi** menampilkan aplikasi yang bisa dibuka dan paket pengguna yang terpasang. **Izin & Akses** menampilkan sambungan ADB, folder yang dipasang LAPIS, dan asosiasi berkas desktop. **Tampilan** mengatur skala dan jendela Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE.
 
 ## Build di IGN Ciremai
 
@@ -40,7 +40,7 @@ Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan im
 | 2. Aplikasi Android · tersedia | Cari dan buka aplikasi. Periksa kode versi paket pengguna, pasang atau perbarui APK, hapus paket dengan konfirmasi, buka intent, dan tampilkan desktop Android. | `app list`, `app packages`, `app launch`, `app install`, `app uninstall`, `app intent`, `show-full-ui` |
 | 3. Tampilan · tersedia | Baca konfigurasi tersimpan dan pilih preset ponsel atau tablet, DPI kustom, ukuran jendela, serta mode bebas atau maksimal. Simpan tiap bagian melalui otorisasi administrator dan mulai ulang Android untuk menerapkannya. | `display` |
 | 4. Image dan kompatibilitas | Tambahkan aktivasi online GAPPS atau VANILLA, pembaruan image, pengelolaan penerjemah ARM, dan penyalinan ID GSF untuk sertifikasi Google Play. Gunakan Polkit untuk operasi yang memerlukan administrator. | `init`, `upgrade`, `extras list`, `extras install`, `extras remove`, `gapps-id` |
-| 5. Diagnostik · tersedia | Lihat versi LAPIS, baca properti, sambungkan ADB, serta ambil dan salin hingga 200 baris log dari Doctor. Tab Alat debug membuka shell di Terminal Bayu, menampilkan ID Wayland dan layanan Binder, serta menjalankan panggilan Binder dengan argumen bertipe. | `version`, `adb connect`, `logcat`, `prop get`, `shell`, `debug services`, `debug app-id`, `debug call` |
+| 5. Diagnostik · tersedia | Lihat versi LAPIS, baca properti, sambungkan ADB melalui Izin & Akses, serta ambil dan salin hingga 200 baris log dari Doctor. Tab Alat debug membuka shell di Terminal Bayu, menampilkan ID Wayland dan layanan Binder, serta menjalankan panggilan Binder dengan argumen bertipe. | `version`, `adb connect`, `logcat`, `prop get`, `shell`, `debug services`, `debug app-id`, `debug call` |
 | 6. Pemeliharaan runtime | Hubungkan pemasangan manual LAPIS dan pencopotan komponen runtime. Untuk IGN berbasis RPM, gunakan alur pengelolaan paket sistem. | `install`, `uninstall` |
 
 Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bayu melalui D-Bus `StatusNotifierItem`. Menu tray menyediakan aksi sesuai keadaan sesi, **Buka Lapis Manager**, dan **Keluar dari tray**. Proses `lapis-manager-tray` tetap hidup saat jendela ditutup dan mengikuti perubahan sesi dari systemd. Sasaran saat idle dengan jendela tertutup adalah paling banyak 10 MB PSS untuk proses tray dan CPU mendekati nol.
@@ -50,6 +50,10 @@ Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bay
 Di tab **Aplikasi Aktif**, urutkan paket menurut CPU yang terukur dari proses anggota cgroup. Paket dikenali dari peta UID Android. UID bersama, sistem, dan proses yang belum terpetakan mendapat kelompok sendiri. Pemindaian berjalan di thread latar sekitar dua detik sekali selama tab dipilih.
 
 **Detail** menampilkan PID host, PID Android, CPU, dan RSS per proses. Dari detail paket, pilih **Buka aplikasi** atau **Izin aplikasi** untuk membuka halaman info paket di Android. Tab **Jendela Bayu** cocokkan ID Wayland paket dengan cuplikan daftar jendela dari layanan debug Bayu jika tersedia. Tab **Log** mengambil hingga 200 baris dari PID dan UID Android yang dipilih setelah otorisasi administrator.
+
+Di **Izin & Akses**, pilih **Periksa status** untuk mengecek koneksi ADB ke alamat Android LAPIS. Paket `android-tools` menyediakan ADB. **Sambungkan** menjalankan `lapis adb connect`, yang mengotorisasi kunci komputer. **Putuskan** mengakhiri sambungan ke alamat LAPIS. Android menyimpan otorisasi kunci secara terpisah. Panel **Folder bersama** menunjukkan direktori host yang dipasang sebagai `/data`.
+
+**Asosiasi berkas** membaca entri LAPIS dari konfigurasi MIME desktop dan menampilkan handler per tipe yang dikelola Lapis Manager. **Cabut asosiasi** menghapus handler milik Manager pada akun pengguna. Pembuatan asosiasi untuk membuka berkas dari Bayu File Manager masuk tahap App Wrapper.
 
 Untuk merekam peristiwa buka, tutup, dan hasil aksi dialog detail, tutup jendela Lapis Manager lalu jalankan dari terminal:
 
@@ -74,6 +78,6 @@ Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi 
 
 ## Pengujian
 
-Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi, pembacaan katalog aplikasi, pengaturan tampilan, argumen Binder, serta metrik kontainer dan proses. Uji helper impor dengan `go -C importer test ./...`.
+Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi, katalog aplikasi, pengaturan tampilan, argumen Binder, metrik kontainer dan proses, serta status ADB dan pencabutan handler MIME. Uji helper impor dengan `go -C importer test ./...`.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).

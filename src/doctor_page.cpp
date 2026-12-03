@@ -88,6 +88,10 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop, RuntimeController& runtime)
         if (onRuntimeRequested)
             onRuntimeRequested();
     };
+    m_diagnostics->onAccessRequested = [this] {
+        if (onAccessRequested)
+            onAccessRequested();
+    };
     m_debug = addChild<DebugPage>(loop, runtime);
     m_debug->setLayoutHints(design::fill);
     m_debug->setVisible(false);
