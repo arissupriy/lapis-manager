@@ -29,7 +29,7 @@ add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 
 add_executable(${PROJECT_NAME}
     src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
-    src/runtime_controller.cpp src/runtime_page.cpp
+    src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -52,6 +52,12 @@ if(BUILD_TESTING)
     target_compile_features(app-catalog-test PRIVATE cxx_std_20)
     set_target_properties(app-catalog-test PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME app-catalog COMMAND app-catalog-test)
+
+    add_executable(display-settings-test tests/display_settings_test.cpp src/display_settings.cpp)
+    target_include_directories(display-settings-test PRIVATE src)
+    target_compile_features(display-settings-test PRIVATE cxx_std_20)
+    set_target_properties(display-settings-test PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME display-settings COMMAND display-settings-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

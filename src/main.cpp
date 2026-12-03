@@ -8,6 +8,7 @@
 
 #include "apps_page.h"
 #include "design.h"
+#include "display_page.h"
 #include "doctor_page.h"
 #include "import_page.h"
 #include "runtime_controller.h"
@@ -22,6 +23,7 @@
 namespace {
 
 constexpr char applicationName[] = "Lapis Manager";
+enum class Page { Runtime, Apps, Display, Doctor, Import };
 
 } // namespace
 
@@ -69,6 +71,7 @@ int main(int argc, char** argv)
     const std::array tabs{
         navigation->addChild<design::NavigationButton>("Runtime", "phone-symbolic"),
         navigation->addChild<design::NavigationButton>("Aplikasi", "view-grid-symbolic"),
+        navigation->addChild<design::NavigationButton>("Tampilan", "video-display-symbolic"),
         navigation->addChild<design::NavigationButton>("Doctor", "utilities-system-monitor-symbolic"),
         navigation->addChild<design::NavigationButton>("Impor image", "folder-download-symbolic"),
     };
@@ -84,37 +87,43 @@ int main(int argc, char** argv)
     runtimePage->setLayoutHints(design::fill);
     auto* apps = pages->addChild<AppsPage>(window, application.loop(), runtime);
     apps->setLayoutHints(design::fill);
+    auto* display = pages->addChild<DisplayPage>(application.loop());
+    display->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
     runtime.onChanged = [runtimePage, apps] {
         runtimePage->update();
         apps->updateRuntime();
     };
 
-    const auto showPage = [&](std::size_t index) {
-        runtimePage->setVisible(index == 0);
-        apps->setVisible(index == 1);
-        doctor->setVisible(index == 2);
-        importer->setVisible(index == 3);
+    const auto showPage = [&](Page page) {
+        runtimePage->setVisible(page == Page::Runtime);
+        apps->setVisible(page == Page::Apps);
+        display->setVisible(page == Page::Display);
+        doctor->setVisible(page == Page::Doctor);
+        importer->setVisible(page == Page::Import);
         for (std::size_t i = 0; i < tabs.size(); ++i)
-            tabs[i]->setSelected(i == index);
-        if (index == 0)
+            tabs[i]->setSelected(i == static_cast<std::size_t>(page));
+        if (page == Page::Runtime)
             runtime.refresh();
-        if (index == 1)
+        if (page == Page::Apps)
             apps->enter();
-        if (index == 2)
+        if (page == Page::Display)
+            display->refresh();
+        if (page == Page::Doctor)
             doctor->run();
     };
     for (std::size_t i = 0; i < tabs.size(); ++i)
-        tabs[i]->onClicked = [&, i] { showPage(i); };
-    apps->onRuntimeRequested = [&] { showPage(0); };
-    doctor->onImportRequested = [&] { showPage(3); };
+        tabs[i]->onClicked = [&, i] { showPage(static_cast<Page>(i)); };
+    apps->onRuntimeRequested = [&] { showPage(Page::Runtime); };
+    display->onRuntimeRequested = [&] { showPage(Page::Runtime); };
+    doctor->onImportRequested = [&] { showPage(Page::Import); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
     importer->onStartRequested = [&] {
-        showPage(0);
+        showPage(Page::Runtime);
         runtime.startAfterImport();
     };
 
-    showPage(0);
+    showPage(Page::Runtime);
     window.show();
     const int exitCode = application.run();
     runtime.onChanged = {};
