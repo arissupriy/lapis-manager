@@ -16,6 +16,7 @@
 #include "display_page.h"
 #include "doctor_page.h"
 #include "import_page.h"
+#include "monitor_page.h"
 #include "runtime_controller.h"
 #include "runtime_page.h"
 #include "tray_ids.h"
@@ -29,7 +30,7 @@
 namespace {
 
 constexpr char applicationName[] = "Lapis Manager";
-enum class Page { Runtime, Apps, Display, Doctor, Import };
+enum class Page { Runtime, Monitor, Apps, Display, Doctor, Import };
 
 } // namespace
 
@@ -90,6 +91,7 @@ int main(int argc, char** argv)
     navigation->setSpacing(6);
     const std::array tabs{
         navigation->addChild<design::NavigationButton>("Runtime", "phone-symbolic"),
+        navigation->addChild<design::NavigationButton>("Monitor", "speedometer-symbolic"),
         navigation->addChild<design::NavigationButton>("Aplikasi", "view-grid-symbolic"),
         navigation->addChild<design::NavigationButton>("Tampilan", "video-display-symbolic"),
         navigation->addChild<design::NavigationButton>("Doctor", "utilities-system-monitor-symbolic"),
@@ -136,6 +138,8 @@ int main(int argc, char** argv)
     apps->setLayoutHints(design::fill);
     auto* display = pages->addChild<DisplayPage>(application.loop());
     display->setLayoutHints(design::fill);
+    auto* monitor = pages->addChild<MonitorPage>(application.loop());
+    monitor->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
     runtime.onChanged = [runtimePage, apps, doctor] {
         runtimePage->update();
@@ -145,6 +149,8 @@ int main(int argc, char** argv)
 
     const auto showPage = [&](Page page) {
         runtimePage->setVisible(page == Page::Runtime);
+        monitor->setVisible(page == Page::Monitor);
+        monitor->setMonitoring(page == Page::Monitor);
         apps->setVisible(page == Page::Apps);
         display->setVisible(page == Page::Display);
         doctor->setVisible(page == Page::Doctor);

@@ -2,7 +2,7 @@
 
 Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-manager`.
 
-**Runtime** adalah halaman awal untuk melihat dan mengendalikan sesi Android. **Aplikasi** menampilkan aplikasi yang bisa dibuka dan paket pengguna yang terpasang. **Tampilan** mengatur skala dan jendela Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE.
+**Runtime** adalah halaman awal untuk melihat dan mengendalikan sesi Android. **Monitor** menampilkan CPU, RAM, dan I/O disk kontainer. **Aplikasi** menampilkan aplikasi yang bisa dibuka dan paket pengguna yang terpasang. **Tampilan** mengatur skala dan jendela Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE.
 
 ## Build di IGN Ciremai
 
@@ -45,6 +45,8 @@ Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan im
 
 Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bayu melalui D-Bus `StatusNotifierItem`. Menu tray menyediakan aksi sesuai keadaan sesi, **Buka Lapis Manager**, dan **Keluar dari tray**. Proses `lapis-manager-tray` tetap hidup saat jendela ditutup dan mengikuti perubahan sesi dari systemd. Sasaran saat idle dengan jendela tertutup adalah paling banyak 10 MB PSS untuk proses tray dan CPU mendekati nol.
 
+**Monitor Runtime** membaca cgroup v2 milik `lapis-android.service`. CPU ditampilkan dalam jumlah inti yang terpakai, RAM berdasarkan `memory.current`, dan I/O berdasarkan perubahan penghitung perangkat yang dicatat cgroup. Riwayat hingga 10 menit disimpan dalam memori. Sampel diambil setiap detik ketika halaman Monitor dipilih dan dimulai dari baseline baru saat kembali ke halaman itu atau saat sesi berganti.
+
 Integrasi berikutnya mencakup preset aplikasi dan asosiasi MIME, tautan Android ke browser Linux, balasan notifikasi, profil terpisah, dan auto-freeze saat jendela Android terakhir ditutup. Perubahan yang memerlukan dukungan LAPIS atau Bayu bisa diajukan ke upstream setelah diuji.
 
 ### Sumber unduhan image
@@ -62,6 +64,6 @@ Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi 
 
 ## Pengujian
 
-Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi, pembacaan katalog aplikasi, pengaturan tampilan, dan argumen Binder. Uji helper impor dengan `go -C importer test ./...`.
+Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi, pembacaan katalog aplikasi, pengaturan tampilan, argumen Binder, dan perhitungan metrik kontainer. Uji helper impor dengan `go -C importer test ./...`.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).
