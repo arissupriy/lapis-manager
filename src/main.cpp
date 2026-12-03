@@ -79,7 +79,7 @@ int main(int argc, char** argv)
 
     auto* pages = bodyLayout->addChild<bayu::ui::Column>();
     pages->setLayoutHints(design::fill);
-    auto* doctor = pages->addChild<DoctorPage>(application.loop());
+    auto* doctor = pages->addChild<DoctorPage>(application.loop(), runtime);
     doctor->setLayoutHints(design::fill);
     auto* importer = pages->addChild<ImportPage>(window, application.loop());
     importer->setLayoutHints(design::fill);
@@ -90,9 +90,10 @@ int main(int argc, char** argv)
     auto* display = pages->addChild<DisplayPage>(application.loop());
     display->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
-    runtime.onChanged = [runtimePage, apps] {
+    runtime.onChanged = [runtimePage, apps, doctor] {
         runtimePage->update();
         apps->updateRuntime();
+        doctor->updateRuntime();
     };
 
     const auto showPage = [&](Page page) {
@@ -110,12 +111,13 @@ int main(int argc, char** argv)
         if (page == Page::Display)
             display->refresh();
         if (page == Page::Doctor)
-            doctor->run();
+            doctor->enter();
     };
     for (std::size_t i = 0; i < tabs.size(); ++i)
         tabs[i]->onClicked = [&, i] { showPage(static_cast<Page>(i)); };
     apps->onRuntimeRequested = [&] { showPage(Page::Runtime); };
     display->onRuntimeRequested = [&] { showPage(Page::Runtime); };
+    doctor->onRuntimeRequested = [&] { showPage(Page::Runtime); };
     doctor->onImportRequested = [&] { showPage(Page::Import); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
     importer->onStartRequested = [&] {

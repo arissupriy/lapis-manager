@@ -7,6 +7,9 @@
 #include "base/process.h"
 #include "ui/layout.h"
 
+class DiagnosticsPage;
+class RuntimeController;
+
 namespace bayu::ui {
 class Button;
 class Label;
@@ -15,9 +18,12 @@ class Label;
 class DoctorPage : public bayu::ui::Column
 {
 public:
-    explicit DoctorPage(bayu::base::EventLoop& loop);
+    DoctorPage(bayu::base::EventLoop& loop, RuntimeController& runtime);
+    void enter();
     void run();
+    void updateRuntime();
     std::function<void()> onImportRequested;
+    std::function<void()> onRuntimeRequested;
 
 private:
     void showResults(int exitCode, bool crashed);
@@ -26,5 +32,6 @@ private:
     bayu::ui::Button* m_import;
     bayu::ui::Label* m_summary;
     bayu::ui::Column* m_results;
+    DiagnosticsPage* m_diagnostics;
     bayu::base::Process m_doctor;
 };

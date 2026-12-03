@@ -7,9 +7,11 @@
 #include <string_view>
 
 #include "design.h"
+#include "diagnostics_page.h"
 #include "ui/button.h"
 #include "ui/label.h"
 #include "ui/scroll_view.h"
+#include "ui/segmented_control.h"
 
 namespace {
 
@@ -27,15 +29,22 @@ std::string_view trim(std::string_view line)
 
 } // namespace
 
-DoctorPage::DoctorPage(bayu::base::EventLoop& loop)
+DoctorPage::DoctorPage(bayu::base::EventLoop& loop, RuntimeController& runtime)
     : m_doctor(&loop)
 {
     using namespace bayu::ui;
 
+    auto* tabRow = addChild<Row>();
+    tabRow->setLayoutHints(design::fillWidth);
+    tabRow->setMargins({design::pagePadding, design::spaceMedium, design::pagePadding, 0});
+    auto* tabs = tabRow->addChild<SegmentedControl>(std::vector<std::string>{"Kesiapan", "Diagnostik"});
+    tabs->setLayoutHints({.preferredWidth = 214, .margins = {}});
+    tabs->setContentHeight(34);
+
     auto* scroll = addChild<ScrollView>();
     scroll->setLayoutHints(design::fill);
     auto* body = scroll->setContent<Column>();
-    body->setMargins(Margins::all(design::pagePadding));
+    body->setMargins({design::pagePadding, design::spaceMedium, design::pagePadding, design::pagePadding});
     body->setSpacing(design::spaceMedium);
     m_summary = design::addHero(*body, "utilities-system-monitor-symbolic", "Kesiapan LAPIS");
 
@@ -71,7 +80,33 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop)
     m_results = results->addChild<Column>();
     m_results->setLayoutHints(design::fillWidth);
 
+    m_diagnostics = addChild<DiagnosticsPage>(loop, runtime);
+    m_diagnostics->setLayoutHints(design::fill);
+    m_diagnostics->setVisible(false);
+    m_diagnostics->onRuntimeRequested = [this] {
+        if (onRuntimeRequested)
+            onRuntimeRequested();
+    };
+    tabs->onCurrentChanged = [this, scroll](int index) {
+        scroll->setVisible(index == 0);
+        m_diagnostics->setVisible(index == 1);
+        enter();
+    };
     m_doctor.onFinished = [this](int exitCode, bool crashed) { showResults(exitCode, crashed); };
+}
+
+void DoctorPage::enter()
+{
+    if (m_diagnostics->isVisible())
+        m_diagnostics->enter();
+    else
+        run();
+}
+
+void DoctorPage::updateRuntime()
+{
+    if (m_diagnostics->isVisible())
+        m_diagnostics->updateControls();
 }
 
 void DoctorPage::run()
