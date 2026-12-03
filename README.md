@@ -24,11 +24,20 @@ Impor pertama mendukung LAPIS 0.6.0 di Linux `x86_64` dengan direktori image sta
 
 ## Rencana pengembangan
 
-1. **Doctor dan impor image offline.** Uji aktivasi pertama tanpa jaringan pada IGN `x86_64` dengan LAPIS 0.6.0 dan sepasang ZIP resmi lengkap.
-2. **Runtime dasar.** Tambahkan tombol hentikan, mulai ulang, jeda, dan lanjutkan sesi lewat perintah LAPIS.
-3. **Tray dan ringkasan visual.** Jalankan proses tray ringan sebagai pengguna desktop melalui D-Bus `StatusNotifierItem`. Klik ikon membuka menu Bayu berisi status Android, jenis image, progres impor bila ada, dan aksi cepat. Proses tray merespons peristiwa sesi dan menjalankan jendela lengkap saat diminta. Ukur tray saat jendela tertutup dengan sasaran awal paling banyak 10 MB PSS dan CPU mendekati nol saat idle.
-4. **Pengelolaan aplikasi.** Hubungkan daftar dan peluncuran aplikasi, pasang atau hapus APK, pengaturan tampilan, dan diagnostik. Uji alur dari impor offline sampai membuka aplikasi Android dari peluncur Bayu. Setelah pengujian itu, siapkan RPM mandiri untuk IGN.
-5. **Integrasi lanjutan.** Tambahkan preset aplikasi dan asosiasi MIME, perluas jalur intent dan notifikasi, lalu uji profil terpisah dan auto-freeze setelah jendela Android terakhir ditutup. Fitur yang membutuhkan dukungan tambahan dari LAPIS atau Bayu dapat diajukan ke upstream setelah prototipe diuji.
+Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan image resmi dan boot pertama telah berhasil diuji pada IGN `x86_64` dengan LAPIS 0.6.0. Urutan berikut mengacu pada perintah publik LAPIS 0.6.0.
+
+| Tahap | Fitur GUI | Perintah LAPIS |
+| --- | --- | --- |
+| 1. Kontrol sesi | Dari Status, mulai, hentikan, mulai ulang, jeda, dan lanjutkan Android. Tampilkan hasil aksi dan baca ulang keadaan kontainer sebelum mengaktifkan tombol berikutnya. | `session start`, `session stop`, `restart`, `freeze`, `unfreeze`, `status` |
+| 2. Aplikasi Android | Tampilkan aplikasi yang bisa dibuka dan paket terpasang beserta kode versinya. Buka aplikasi, pasang atau perbarui APK, hapus aplikasi, buka intent, dan sediakan tampilan Android penuh. | `app list`, `app packages`, `app launch`, `app install`, `app uninstall`, `app intent`, `show-full-ui` |
+| 3. Tampilan | Tampilkan konfigurasi aktif dan sediakan pilihan ponsel, tablet, DPI, ukuran jendela, serta mode jendela bebas atau maksimal. | `display` |
+| 4. Image dan kompatibilitas | Tambahkan aktivasi online GAPPS atau VANILLA, pembaruan image, pengelolaan penerjemah ARM, dan penyalinan ID GSF untuk sertifikasi Google Play. Gunakan Polkit untuk operasi yang memerlukan administrator. | `init`, `upgrade`, `extras list`, `extras install`, `extras remove`, `gapps-id` |
+| 5. Diagnostik lanjutan | Tampilkan versi LAPIS, bantu sambungan ADB, tampilkan log dan properti, serta sediakan akses shell dan alat debug Binder di tampilan lanjutan. | `version`, `adb connect`, `logcat`, `prop get`, `shell`, `debug services`, `debug app-id`, `debug call` |
+| 6. Pemeliharaan runtime | Hubungkan pemasangan manual LAPIS dan pencopotan komponen runtime. Untuk IGN berbasis RPM, gunakan alur pengelolaan paket sistem. | `install`, `uninstall` |
+
+Setelah kontrol sesi dan pengelolaan aplikasi stabil, gunakan kontrol tersebut pada tray Bayu melalui D-Bus `StatusNotifierItem`. Tray menampilkan status Android dan aksi cepat, lalu membuka jendela lengkap saat diminta. Sasaran awal saat jendela tertutup adalah paling banyak 10 MB PSS dan CPU mendekati nol saat idle.
+
+Integrasi berikutnya mencakup preset aplikasi dan asosiasi MIME, tautan Android ke browser Linux, balasan notifikasi, profil terpisah, dan auto-freeze saat jendela Android terakhir ditutup. Perubahan yang memerlukan dukungan LAPIS atau Bayu bisa diajukan ke upstream setelah diuji.
 
 ### Sumber unduhan image
 
