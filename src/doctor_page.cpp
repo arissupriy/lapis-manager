@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "debug_page.h"
 #include "design.h"
 #include "diagnostics_page.h"
 #include "ui/button.h"
@@ -37,8 +38,8 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop, RuntimeController& runtime)
     auto* tabRow = addChild<Row>();
     tabRow->setLayoutHints(design::fillWidth);
     tabRow->setMargins({design::pagePadding, design::spaceMedium, design::pagePadding, 0});
-    auto* tabs = tabRow->addChild<SegmentedControl>(std::vector<std::string>{"Kesiapan", "Diagnostik"});
-    tabs->setLayoutHints({.preferredWidth = 214, .margins = {}});
+    auto* tabs = tabRow->addChild<SegmentedControl>(std::vector<std::string>{"Kesiapan", "Diagnostik", "Alat debug"});
+    tabs->setLayoutHints({.preferredWidth = 324, .margins = {}});
     tabs->setContentHeight(34);
 
     auto* scroll = addChild<ScrollView>();
@@ -87,9 +88,13 @@ DoctorPage::DoctorPage(bayu::base::EventLoop& loop, RuntimeController& runtime)
         if (onRuntimeRequested)
             onRuntimeRequested();
     };
+    m_debug = addChild<DebugPage>(loop, runtime);
+    m_debug->setLayoutHints(design::fill);
+    m_debug->setVisible(false);
     tabs->onCurrentChanged = [this, scroll](int index) {
         scroll->setVisible(index == 0);
         m_diagnostics->setVisible(index == 1);
+        m_debug->setVisible(index == 2);
         enter();
     };
     m_doctor.onFinished = [this](int exitCode, bool crashed) { showResults(exitCode, crashed); };
@@ -99,6 +104,8 @@ void DoctorPage::enter()
 {
     if (m_diagnostics->isVisible())
         m_diagnostics->enter();
+    else if (m_debug->isVisible())
+        m_debug->enter();
     else
         run();
 }
@@ -107,6 +114,8 @@ void DoctorPage::updateRuntime()
 {
     if (m_diagnostics->isVisible())
         m_diagnostics->updateControls();
+    if (m_debug->isVisible())
+        m_debug->updateControls();
 }
 
 void DoctorPage::run()

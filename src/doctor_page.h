@@ -8,6 +8,7 @@
 #include "ui/layout.h"
 
 class DiagnosticsPage;
+class DebugPage;
 class RuntimeController;
 
 namespace bayu::ui {
@@ -33,5 +34,6 @@ private:
     bayu::ui::Label* m_summary;
     bayu::ui::Column* m_results;
     DiagnosticsPage* m_diagnostics;
+    DebugPage* m_debug;
     bayu::base::Process m_doctor;
 };

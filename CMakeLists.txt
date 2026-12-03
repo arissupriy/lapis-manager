@@ -30,7 +30,7 @@ add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 add_executable(${PROJECT_NAME}
     src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
-    src/diagnostics_page.cpp
+    src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -65,6 +65,12 @@ if(BUILD_TESTING)
     target_compile_features(display-settings-test PRIVATE cxx_std_20)
     set_target_properties(display-settings-test PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME display-settings COMMAND display-settings-test)
+
+    add_executable(binder-arguments-test tests/binder_arguments_test.cpp src/binder_arguments.cpp)
+    target_include_directories(binder-arguments-test PRIVATE src)
+    target_compile_features(binder-arguments-test PRIVATE cxx_std_20)
+    set_target_properties(binder-arguments-test PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME binder-arguments COMMAND binder-arguments-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} lapis-manager-tray RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
