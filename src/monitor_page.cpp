@@ -7,11 +7,15 @@
 #include <cstdio>
 #include <utility>
 
+#include "active_apps_view.h"
 #include "base/event_loop.h"
 #include "design.h"
+#include "runtime_controller.h"
 #include "ui/color_provider.h"
 #include "ui/label.h"
 #include "ui/painter.h"
+#include "ui/scroll_view.h"
+#include "ui/segmented_control.h"
 
 namespace {
 
@@ -141,26 +145,34 @@ private:
     double m_ceiling;
 };
 
-MonitorPage::MonitorPage(bayu::base::EventLoop& loop)
-    : m_loop(loop), m_group(std::filesystem::path(cgroupRoot) / defaultCgroup)
+MonitorPage::MonitorPage(bayu::base::EventLoop& loop, RuntimeController& runtime)
+    : m_loop(loop), m_runtime(runtime), m_group(std::filesystem::path(cgroupRoot) / defaultCgroup)
 {
-    auto* body = setContent<Column>();
-    body->setMargins({design::pagePadding, design::spaceLarge, design::pagePadding, design::spaceMedium});
-    body->setSpacing(12);
-
-    auto* header = body->addChild<Row>();
+    auto* headings = addChild<Column>();
+    headings->setLayoutHints(design::fillWidth);
+    headings->setMargins({design::pagePadding, design::spaceLarge, design::pagePadding, design::spaceSmall});
+    headings->setSpacing(4);
+    auto* header = headings->addChild<Row>();
     header->setLayoutHints(design::fillWidth);
     header->setSpacing(design::spaceSmall);
-    auto* headings = header->addChild<Column>();
-    headings->setLayoutHints(design::fillWidth);
-    headings->setSpacing(4);
-    auto* title = headings->addChild<Label>("Monitor Runtime");
+    auto* title = header->addChild<Label>("Monitor");
     title->setFontSize(28);
     title->setWeight(700);
+    header->addStretch();
+    auto* tabs = header->addChild<SegmentedControl>(std::vector<std::string>{"Kontainer", "Aplikasi Aktif"});
+    tabs->setName("Tab Monitor");
+    tabs->setContentHeight(33);
+    tabs->setLayoutHints({.preferredWidth = 218, .margins = {}});
+    m_state = header->addChild<design::Badge>("Belum tersedia");
     m_status = headings->addChild<Label>();
     m_status->setWrap(true);
     design::style(*m_status, design::TextStyle::Secondary);
-    m_state = header->addChild<design::Badge>("Belum tersedia");
+
+    m_overview = addChild<ScrollView>();
+    m_overview->setLayoutHints(design::fill);
+    auto* body = m_overview->setContent<Column>();
+    body->setMargins({design::pagePadding, 4, design::pagePadding, design::spaceMedium});
+    body->setSpacing(12);
 
     const auto addMetric = [&](View& parent, std::size_t index, const char* name, Metric metric,
                                double floor, std::optional<Metric> second = {}) {
@@ -209,6 +221,19 @@ MonitorPage::MonitorPage(bayu::base::EventLoop& loop)
     design::style(*m_since, design::TextStyle::Secondary);
     time->addStretch();
     design::style(*time->addChild<Label>("Sekarang"), design::TextStyle::Secondary);
+    m_activeApps = addChild<ActiveAppsView>();
+    m_activeApps->setLayoutHints(design::fill);
+    m_activeApps->setVisible(false);
+    tabs->onCurrentChanged = [this](int index) {
+        m_overview->setVisible(index == 0);
+        m_activeApps->setVisible(index == 1);
+        m_history.suspend();
+        m_activeApps->reset();
+        m_activeInode = 0;
+        if (m_timer)
+            sample();
+    };
+    showStatus(MonitorState::Unavailable);
     present({});
 }
 
@@ -224,6 +249,8 @@ void MonitorPage::setMonitoring(bool enabled)
             m_loop.stopTimer(std::exchange(m_timer, 0));
         m_lookup.reset();
         m_history.suspend();
+        m_activeApps->reset();
+        m_activeInode = 0;
         return;
     }
     if (m_timer)
@@ -267,16 +294,35 @@ void MonitorPage::sample()
     if ((counters.state == MonitorState::Stopped || counters.state == MonitorState::Unavailable) &&
         now - m_lastLookup >= 5s)
         resolveCgroup();
-    m_history.record(counters, now);
-    present(counters);
+    showStatus(counters.state);
+    if (m_activeApps->isVisible()) {
+        const bool changed = counters.inode != m_activeInode || counters.device != m_activeDevice;
+        const bool missingData = m_runtime.status().dataDirectory.empty() && now - m_lastActiveLookup >= 5s;
+        if (counters.inode && !m_runtime.busy() && (changed || missingData)) {
+            m_lastActiveLookup = now;
+            m_activeInode = counters.inode;
+            m_activeDevice = counters.device;
+            m_runtime.refresh();
+        } else if (!counters.inode) {
+            m_activeInode = 0;
+        }
+        const auto& status = m_runtime.status();
+        const bool dataReady = !m_runtime.busy() &&
+            (status.state == RuntimeState::Running || status.state == RuntimeState::Frozen);
+        m_activeApps->sample(counters, m_group, cgroupRoot, dataReady ? status.dataDirectory : std::string{});
+    } else {
+        m_history.record(counters, now);
+        present(counters);
+    }
 }
 
-void MonitorPage::present(const MonitorCounters& counters)
+void MonitorPage::showStatus(MonitorState state)
 {
-    switch (counters.state) {
+    switch (state) {
     case MonitorState::Running:
         m_state->setStatus("Berjalan", design::Tone::Success);
-        m_status->setText("Penggunaan sumber daya kontainer Android.");
+        m_status->setText(m_activeApps->isVisible() ? "Penggunaan CPU per paket dan kelompok proses." :
+            "Penggunaan sumber daya kontainer Android.");
         break;
     case MonitorState::Frozen:
         m_state->setStatus("Dijeda", design::Tone::Warning);
@@ -291,7 +337,10 @@ void MonitorPage::present(const MonitorCounters& counters)
         m_status->setText("Data cgroup Android belum bisa dibaca.");
         break;
     }
+}
 
+void MonitorPage::present(const MonitorCounters& counters)
+{
     const auto& points = m_history.points();
     const auto value = [&](Metric metric) -> std::optional<double> {
         if (points.empty() || counters.state == MonitorState::Unavailable)

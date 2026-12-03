@@ -138,7 +138,7 @@ int main(int argc, char** argv)
     apps->setLayoutHints(design::fill);
     auto* display = pages->addChild<DisplayPage>(application.loop());
     display->setLayoutHints(design::fill);
-    auto* monitor = pages->addChild<MonitorPage>(application.loop());
+    auto* monitor = pages->addChild<MonitorPage>(application.loop(), runtime);
     monitor->setLayoutHints(design::fill);
     window.setContentView(std::move(content));
     runtime.onChanged = [runtimePage, apps, doctor] {

@@ -47,6 +47,8 @@ Pilih **Aktifkan tray** di Runtime untuk menampilkan status Android di panel Bay
 
 **Monitor Runtime** membaca cgroup v2 milik `lapis-android.service`. CPU ditampilkan dalam jumlah inti yang terpakai, RAM berdasarkan `memory.current`, dan I/O berdasarkan perubahan penghitung perangkat yang dicatat cgroup. Riwayat hingga 10 menit disimpan dalam memori. Sampel diambil setiap detik ketika halaman Monitor dipilih dan dimulai dari baseline baru saat kembali ke halaman itu atau saat sesi berganti.
 
+Di tab **Aplikasi Aktif**, urutkan paket menurut CPU yang terukur dari proses anggota cgroup. Paket dikenali dari peta UID Android. UID bersama, sistem, dan proses yang belum terpetakan mendapat kelompok sendiri. **Detail** menampilkan cuplikan PID, CPU, dan RSS per proses. Pemindaian berjalan di thread latar sekitar dua detik sekali selama tab dipilih.
+
 Integrasi berikutnya mencakup preset aplikasi dan asosiasi MIME, tautan Android ke browser Linux, balasan notifikasi, profil terpisah, dan auto-freeze saat jendela Android terakhir ditutup. Perubahan yang memerlukan dukungan LAPIS atau Bayu bisa diajukan ke upstream setelah diuji.
 
 ### Sumber unduhan image
@@ -64,6 +66,6 @@ Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi 
 
 ## Pengujian
 
-Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi, pembacaan katalog aplikasi, pengaturan tampilan, argumen Binder, dan perhitungan metrik kontainer. Uji helper impor dengan `go -C importer test ./...`.
+Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi dengan perintah simulasi, pembacaan katalog aplikasi, pengaturan tampilan, argumen Binder, serta metrik kontainer dan proses. Uji helper impor dengan `go -C importer test ./...`.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).

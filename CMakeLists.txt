@@ -31,7 +31,7 @@ add_executable(${PROJECT_NAME}
     src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
     src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp
-    src/monitor_page.cpp src/monitor_metrics.cpp
+    src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -78,6 +78,12 @@ if(BUILD_TESTING)
     target_compile_features(monitor-metrics-test PRIVATE cxx_std_20)
     set_target_properties(monitor-metrics-test PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME monitor-metrics COMMAND monitor-metrics-test)
+
+    add_executable(active-apps-metrics-test tests/active_apps_metrics_test.cpp src/active_apps_metrics.cpp)
+    target_include_directories(active-apps-metrics-test PRIVATE src)
+    target_compile_features(active-apps-metrics-test PRIVATE cxx_std_20)
+    set_target_properties(active-apps-metrics-test PROPERTIES CXX_EXTENSIONS OFF)
+    add_test(NAME active-apps-metrics COMMAND active-apps-metrics-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} lapis-manager-tray RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
