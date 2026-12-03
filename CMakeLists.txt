@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(lapis-tools VERSION 0.1.0 LANGUAGES CXX)
+
+include(GNUInstallDirs)
+find_package(BayuToolkit CONFIG REQUIRED)
+find_program(GO_EXECUTABLE go REQUIRED)
+
+set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/importer/images.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
+file(READ "${catalog}" image_metadata)
+string(JSON SYSTEM_ARCHIVE GET "${image_metadata}" system filename)
+string(JSON SYSTEM_DOWNLOAD GET "${image_metadata}" system url)
+string(JSON VENDOR_ARCHIVE GET "${image_metadata}" vendor filename)
+string(JSON VENDOR_DOWNLOAD GET "${image_metadata}" vendor url)
+configure_file(src/image_catalog.h.in image_catalog.h @ONLY)
+configure_file(data/org.lapis-tools.import.policy.in org.lapis-tools.import.policy @ONLY)
+
+set(importer "${CMAKE_CURRENT_BINARY_DIR}/lapis-tools-import")
+add_custom_command(
+    OUTPUT "${importer}"
+    COMMAND "${CMAKE_COMMAND}" -E env CGO_ENABLED=0 GOTOOLCHAIN=local
+        "${GO_EXECUTABLE}" build -mod=readonly -trimpath -o "${importer}" .
+    DEPENDS importer/go.mod importer/go.sum importer/main.go importer/install.go "${catalog}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/importer"
+    VERBATIM
+)
+add_custom_target(lapis-image-importer DEPENDS "${importer}")
+
+add_executable(lapis-tools src/main.cpp src/doctor_page.cpp src/import_page.cpp)
+add_dependencies(lapis-tools lapis-image-importer)
+target_include_directories(lapis-tools PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_compile_features(lapis-tools PRIVATE cxx_std_20)
+set_target_properties(lapis-tools PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_definitions(lapis-tools PRIVATE LAPIS_TOOLS_VERSION="${PROJECT_VERSION}")
+target_link_libraries(lapis-tools PRIVATE Bayu::Toolkit)
+
+install(TARGETS lapis-tools RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(PROGRAMS "${importer}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}")
+install(FILES data/lapis-tools.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/org.lapis-tools.import.policy"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/polkit-1/actions")

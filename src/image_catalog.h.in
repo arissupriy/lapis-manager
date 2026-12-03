@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+inline constexpr char SystemArchive[] = "@SYSTEM_ARCHIVE@";
+inline constexpr char SystemDownload[] = "@SYSTEM_DOWNLOAD@";
+inline constexpr char VendorArchive[] = "@VENDOR_ARCHIVE@";
+inline constexpr char VendorDownload[] = "@VENDOR_DOWNLOAD@";
+inline constexpr char ImageImporter[] = "@CMAKE_INSTALL_FULL_LIBEXECDIR@/lapis-tools-import";

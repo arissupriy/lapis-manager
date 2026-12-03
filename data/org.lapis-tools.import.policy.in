@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "https://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="org.lapis-tools.import-images">
+    <description>Import Android images into LAPIS</description>
+    <description xml:lang="id">Impor image Android ke LAPIS</description>
+    <message>Administrator authentication is required to import Android images</message>
+    <message xml:lang="id">Autentikasi administrator diperlukan untuk mengimpor image Android</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@CMAKE_INSTALL_FULL_LIBEXECDIR@/lapis-tools-import</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lapis Tools
+Comment=Check LAPIS readiness and import Android images
+Comment[id]=Periksa kesiapan LAPIS dan impor image Android
+Exec=lapis-tools
+TryExec=lapis-tools
+Icon=applications-utilities
+Terminal=false
+Categories=System;
