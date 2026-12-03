@@ -1,6 +1,6 @@
 # Lapis Manager
 
-Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-tools`.
+Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-manager`.
 
 Tab **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`. Saat image belum terpasang, tombol **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Tab **Status** menampilkan keadaan kontainer melalui `lapis status`.
 
@@ -11,13 +11,21 @@ Siapkan LAPIS, CMake 3.22 atau lebih baru, compiler C++20, Go 1.23 atau lebih ba
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
-./build/lapis-tools
+./build/lapis-manager
 ```
 
 Untuk mengaktifkan impor, pasang aplikasi, helper, dan kebijakan Polkit dari build di atas. Prefix `/usr` memastikan kebijakan berada di direktori sistem yang dibaca Polkit.
 
 ```sh
 sudo cmake --install build
+```
+
+Jika beralih dari instalasi lama di `/usr`, jalankan `lapis-manager --version` setelah pemasangan baru. Lalu hapus empat berkas lama agar peluncur Bayu hanya menampilkan Lapis Manager.
+
+```sh
+sudo rm -f -- /usr/bin/lapis-tools /usr/libexec/lapis-tools-import \
+  /usr/share/applications/lapis-tools.desktop \
+  /usr/share/polkit-1/actions/org.lapis-tools.import.policy
 ```
 
 Impor pertama mendukung LAPIS 0.6.0 di Linux `x86_64` dengan direktori image standar. Pilih dua ZIP lengkap sesuai nama berkas yang ditampilkan di halaman. Helper memverifikasi SHA-256 berdasarkan metadata Waydroid yang disertakan, lalu memasang pasangan image setelah otorisasi administrator. Menu **Mulai Android** tersedia setelah impor berhasil.

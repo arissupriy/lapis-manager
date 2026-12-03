@@ -21,11 +21,16 @@ type archiveInput struct {
 	Image image
 }
 
+const stagingDirectory = ".lapis-manager-import"
+const previousStagingDirectory = ".lapis-tools-import"
+
 func installPair(ctx context.Context, dir string, uid uint32, progress io.Writer, inputs [2]archiveInput, prepare func(context.Context) error) (err error) {
-	stage := filepath.Join(dir, ".lapis-tools-import")
+	stage := filepath.Join(dir, stagingDirectory)
 	names := [2]string{inputs[0].Image.Name, inputs[1].Image.Name}
-	if err := recoverStage(dir, stage, names); err != nil {
-		return fmt.Errorf("Impor sebelumnya tidak dapat dipulihkan: %w", err)
+	for _, pending := range []string{filepath.Join(dir, previousStagingDirectory), stage} {
+		if err := recoverStage(dir, pending, names); err != nil {
+			return fmt.Errorf("Impor sebelumnya tidak dapat dipulihkan: %w", err)
+		}
 	}
 	for _, name := range names {
 		if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {

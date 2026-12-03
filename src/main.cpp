@@ -59,12 +59,12 @@ std::string_view statusField(std::string_view output, std::string_view prefix)
 int main(int argc, char** argv)
 {
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
-        std::printf("%s %s\n", applicationName, LAPIS_TOOLS_VERSION);
+        std::printf("%s %s\n", applicationName, LAPIS_MANAGER_VERSION);
         return 0;
     }
 
     bayu::ui::Application application(argc, argv);
-    application.setApplicationId("lapis-tools");
+    application.setApplicationId("lapis-manager");
     design::installTheme();
 
     bayu::ui::Window window;

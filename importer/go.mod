@@ -1,4 +1,4 @@
-module lapis-tools/importer
+module lapis-manager/importer
 
 go 1.23.0
 

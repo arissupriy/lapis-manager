@@ -111,7 +111,7 @@ func TestInstallPair(t *testing.T) {
 
 	t.Run("interrupted publish preserves unrelated files", func(t *testing.T) {
 		dir := t.TempDir()
-		stage := filepath.Join(dir, ".lapis-tools-import")
+		stage := filepath.Join(dir, stagingDirectory)
 		if err := os.Mkdir(stage, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -131,6 +131,31 @@ func TestInstallPair(t *testing.T) {
 		entries, err := os.ReadDir(dir)
 		if err != nil || len(entries) != 1 || entries[0].Name() != "vendor.img" {
 			t.Fatalf("expected just the existing vendor image, got %v, %v", entries, err)
+		}
+	})
+
+	t.Run("recovers a previous version's interrupted import", func(t *testing.T) {
+		dir := t.TempDir()
+		legacyStage := filepath.Join(dir, previousStagingDirectory)
+		if err := os.Mkdir(legacyStage, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		staged := filepath.Join(legacyStage, "system.img")
+		if err := os.WriteFile(staged, []byte("interrupted image"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Link(staged, filepath.Join(dir, "system.img")); err != nil {
+			t.Fatal(err)
+		}
+		if err := installPair(context.Background(), dir, uid, io.Discard, inputs, func(context.Context) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "system.img"))
+		if err != nil || string(data) != "system bytes" {
+			t.Fatalf("expected the new system image, got %q, %v", data, err)
+		}
+		if _, err := os.Lstat(legacyStage); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("old staging directory was left behind: %v", err)
 		}
 	})
 }
