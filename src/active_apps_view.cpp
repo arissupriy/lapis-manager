@@ -319,7 +319,8 @@ void ActiveAppsView::showDetails(std::string_view key)
         [key](const AppGroup& entry) { return entry.key == key; });
     if (group == m_groups.end())
         return;
-    if (!m_dialog)
+    // Bayu releases the native window and its content when a dialog closes.
+    if (!m_dialog || !m_dialog->window())
         m_dialog = std::make_unique<DialogWindow>(window(), "Detail proses", 470);
     m_dialog->setTitle(presentation(*group).title);
     auto* content = m_dialog->setContent<Column>();
