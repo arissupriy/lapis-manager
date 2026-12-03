@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <string>
 
+#include "ui/button.h"
 #include "ui/color_id.h"
 #include "ui/layout.h"
 
 namespace bayu::ui {
-class Button;
 class Label;
 }
 
@@ -41,6 +41,9 @@ enum class Color : std::uint16_t {
     WarningText,
     ErrorFill,
     ErrorText,
+    NavigationHover,
+    NavigationSelected,
+    NavigationText,
 };
 
 enum class SurfaceType { Card, Chrome, Hero, HeroIcon };
@@ -85,6 +88,24 @@ public:
 
 protected:
     void paint(bayu::ui::Painter& painter) override;
+};
+
+class NavigationButton : public bayu::ui::Button
+{
+public:
+    NavigationButton(const char* text, const char* icon);
+    void setSelected(bool selected);
+
+protected:
+    void layout() override;
+    void paint(bayu::ui::Painter& painter) override;
+    void pointerEnter() override;
+    void pointerLeave() override;
+
+private:
+    bayu::ui::Row* m_content;
+    bool m_selected = false;
+    bool m_hovered = false;
 };
 
 } // namespace design

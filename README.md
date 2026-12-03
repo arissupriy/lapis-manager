@@ -2,7 +2,7 @@
 
 Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusantara Ciremai. Jendelanya memakai C++20 dan Bayu Toolkit, dengan CMake untuk build. LAPIS dipasang sebagai paket tersendiri. Antarmuka memakai perintah LAPIS yang tersedia untuk operasi runtime. Jalankan Lapis Manager dari terminal dengan `lapis-manager`.
 
-Tab **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`. Saat image belum terpasang, tombol **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Tab **Status** menampilkan keadaan kontainer melalui `lapis status`.
+**Runtime** adalah halaman awal untuk melihat keadaan kontainer melalui `lapis status`. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE. Ketiganya tersedia di navigasi samping.
 
 ## Build di IGN Ciremai
 
@@ -58,6 +58,6 @@ LAPIS membentuk URL kanal OTA dari arsitektur dan varian image. Gunakan URL berk
 
 Token dan komponen bersama ada di [`src/design.h`](src/design.h) dan [`src/design.cpp`](src/design.cpp). Gunakan skala jarak 8, 16, 24, dan 28 piksel logis, kartu dengan radius 14, serta hierarki teks bersama untuk judul layar, judul bagian, dan isi. Palet semantik menyediakan permukaan dan status untuk tema terang dan gelap. Font, ikon, aksen, navigasi, fokus, dan kontrol jendela mengikuti Bayu Toolkit.
 
-Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan satu area gulir per halaman agar detail dan kontrol tetap terjangkau saat jendela diperkecil. Periksa setiap halaman pada tema terang dan gelap serta ukuran jendela minimum 610 × 450.
+Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi navigasi samping dan satu area gulir per halaman agar detail dan kontrol tetap terjangkau saat jendela diperkecil. Periksa setiap halaman pada tema terang dan gelap serta ukuran jendela minimum 740 × 500.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).

@@ -75,7 +75,7 @@ ImportPage::ImportPage(bayu::ui::Window& window, bayu::base::EventLoop& loop)
     m_session.onFinished = [this](int exitCode, bool crashed) {
         m_start->setEnabled(true);
         if (exitCode == 0 && !crashed) {
-            setStatus("Sesi Android mulai dijalankan. Periksa keadaan kontainer di tab Status.");
+            setStatus("Sesi Android mulai dijalankan. Periksa keadaan kontainer di halaman Runtime.");
             return;
         }
         const auto& error = m_session.standardError();

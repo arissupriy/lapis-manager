@@ -56,6 +56,9 @@ void installTheme()
         mixer[Color::WarningText] = color(0x78470E, 0xFFD792);
         mixer[Color::ErrorFill] = color(0xFCE8E8, 0x4C3038);
         mixer[Color::ErrorText] = color(0x96313D, 0xFFC1C7);
+        mixer[Color::NavigationHover] = color(0xEDF3FA, 0x263345);
+        mixer[Color::NavigationSelected] = color(0xDBE9FA, 0x2D4463);
+        mixer[Color::NavigationText] = color(0x213B59, 0xE6EFFB);
     });
 }
 
@@ -170,6 +173,56 @@ void Badge::paint(Painter& painter)
 void Divider::paint(Painter& painter)
 {
     painter.fillRect(localRect(), color(Color::Border));
+}
+
+NavigationButton::NavigationButton(const char* text, const char* icon)
+    : m_content(addChild<Row>())
+{
+    setName(text);
+    setLayoutHints({.fillWidth = true, .preferredHeight = 42, .margins = {}});
+    m_content->setMargins({12, 0, 12, 0});
+    m_content->setSpacing(10);
+    m_content->addChild<ThemeIcon>(icon, 18)->setColor(ColorRecipe(Color::NavigationText));
+    auto* label = m_content->addChild<Label>(text);
+    style(*label, TextStyle::Body);
+    label->setWeight(600);
+    label->setColor(ColorRecipe(Color::NavigationText));
+}
+
+void NavigationButton::setSelected(bool selected)
+{
+    if (m_selected != selected) {
+        m_selected = selected;
+        requestPaint();
+    }
+}
+
+void NavigationButton::layout()
+{
+    Button::layout();
+    m_content->setGeometry(localRect());
+}
+
+void NavigationButton::paint(Painter& painter)
+{
+    if (m_selected || m_hovered)
+        painter.fillRoundedRect(localRect(), 9, color(m_selected ? Color::NavigationSelected : Color::NavigationHover));
+    if (hasVisibleFocus())
+        painter.strokeRoundedRect(localRect(), 9, color(ColorId::ButtonFocusRing), 2);
+}
+
+void NavigationButton::pointerEnter()
+{
+    Button::pointerEnter();
+    m_hovered = true;
+    requestPaint();
+}
+
+void NavigationButton::pointerLeave()
+{
+    Button::pointerLeave();
+    m_hovered = false;
+    requestPaint();
 }
 
 } // namespace design

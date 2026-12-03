@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "design.h"
 #include "doctor_page.h"
@@ -18,7 +17,6 @@
 #include "ui/label.h"
 #include "ui/layout.h"
 #include "ui/scroll_view.h"
-#include "ui/segmented_control.h"
 #include "ui/window.h"
 #include "ui/window_header.h"
 
@@ -69,8 +67,8 @@ int main(int argc, char** argv)
 
     bayu::ui::Window window;
     window.setTitle(applicationName);
-    window.setMinimumSize({610, 450});
-    window.resize({900, 670});
+    window.setMinimumSize({740, 500});
+    window.resize({1040, 700});
     window.setBackgroundColor(bayu::ui::ColorRecipe(design::Color::Canvas));
     window.onCloseRequested = [&application] { application.quit(); };
 
@@ -89,21 +87,28 @@ int main(int argc, char** argv)
     auto* title = headerContent->addChild<bayu::ui::Label>(applicationName);
     design::style(*title, design::TextStyle::Title);
 
-    auto* navigation = chrome->addChild<bayu::ui::Row>();
-    navigation->setLayoutHints(design::fillWidth);
-    navigation->setMargins({design::pagePadding, 0, design::pagePadding, design::spaceSmall});
-    auto* tabs = navigation->addChild<bayu::ui::SegmentedControl>(std::vector<std::string>{"Doctor", "Impor image", "Status"});
-    tabs->setFontSize(14);
-    tabs->setLayoutHints({.preferredWidth = 360, .margins = {}});
     content->addChild<design::Divider>()->setLayoutHints(design::fillWidth);
-    auto* doctor = content->addChild<DoctorPage>(application.loop());
+    auto* bodyLayout = content->addChild<bayu::ui::Row>();
+    bodyLayout->setLayoutHints(design::fill);
+    auto* navigation = bodyLayout->addChild<design::Surface>(design::SurfaceType::Chrome);
+    navigation->setLayoutHints({.fillHeight = true, .preferredWidth = 180, .margins = {}});
+    navigation->setMargins({12, design::spaceLarge, 12, design::spaceMedium});
+    navigation->setSpacing(6);
+    const std::array tabs{
+        navigation->addChild<design::NavigationButton>("Runtime", "phone-symbolic"),
+        navigation->addChild<design::NavigationButton>("Doctor", "utilities-system-monitor-symbolic"),
+        navigation->addChild<design::NavigationButton>("Impor image", "folder-download-symbolic"),
+    };
+    bodyLayout->addChild<design::Divider>()->setLayoutHints({.fillHeight = true, .preferredWidth = 1, .margins = {}});
+
+    auto* pages = bodyLayout->addChild<bayu::ui::Column>();
+    pages->setLayoutHints(design::fill);
+    auto* doctor = pages->addChild<DoctorPage>(application.loop());
     doctor->setLayoutHints(design::fill);
-    auto* importer = content->addChild<ImportPage>(window, application.loop());
+    auto* importer = pages->addChild<ImportPage>(window, application.loop());
     importer->setLayoutHints(design::fill);
-    importer->setVisible(false);
-    auto* statusPage = content->addChild<bayu::ui::ScrollView>();
+    auto* statusPage = pages->addChild<bayu::ui::ScrollView>();
     statusPage->setLayoutHints(design::fill);
-    statusPage->setVisible(false);
     auto* body = statusPage->setContent<bayu::ui::Column>();
     body->setMargins(bayu::ui::Margins::all(design::pagePadding));
     body->setSpacing(design::spaceMedium);
@@ -185,21 +190,23 @@ int main(int argc, char** argv)
         }
     };
     refresh->onClicked = refreshStatus;
-    const auto showPage = [&](int index) {
-        doctor->setVisible(index == 0);
-        importer->setVisible(index == 1);
-        statusPage->setVisible(index == 2);
-        if (index == 2 && !query.isRunning())
+    const auto showPage = [&](std::size_t index) {
+        statusPage->setVisible(index == 0);
+        doctor->setVisible(index == 1);
+        importer->setVisible(index == 2);
+        for (std::size_t i = 0; i < tabs.size(); ++i)
+            tabs[i]->setSelected(i == index);
+        if (index == 0 && !query.isRunning())
             refreshStatus();
+        if (index == 1)
+            doctor->run();
     };
-    tabs->onCurrentChanged = showPage;
-    doctor->onImportRequested = [&] {
-        tabs->setCurrentIndex(1);
-        showPage(1);
-    };
+    for (std::size_t i = 0; i < tabs.size(); ++i)
+        tabs[i]->onClicked = [&, i] { showPage(i); };
+    doctor->onImportRequested = [&] { showPage(2); };
     importer->onImagesInstalled = [doctor] { doctor->run(); };
 
+    showPage(0);
     window.show();
-    doctor->run();
     return application.run();
 }
