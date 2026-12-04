@@ -28,7 +28,7 @@ add_custom_command(
 add_custom_target(lapis-manager-image-importer DEPENDS "${importer}")
 
 add_executable(${PROJECT_NAME}
-    src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp
+    src/main.cpp src/design.cpp src/doctor_page.cpp src/import_page.cpp src/apps_page.cpp src/app_catalog.cpp src/app_shortcut.cpp
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
     src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp src/access_page.cpp src/access_details.cpp
     src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp src/app_details_dialog.cpp
@@ -60,6 +60,13 @@ if(BUILD_TESTING)
     target_compile_features(app-catalog-test PRIVATE cxx_std_20)
     set_target_properties(app-catalog-test PROPERTIES CXX_EXTENSIONS OFF)
     add_test(NAME app-catalog COMMAND app-catalog-test)
+
+    add_executable(app-shortcut-test tests/app_shortcut_test.cpp src/app_shortcut.cpp)
+    target_include_directories(app-shortcut-test PRIVATE src)
+    target_compile_features(app-shortcut-test PRIVATE cxx_std_20)
+    set_target_properties(app-shortcut-test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(app-shortcut-test PRIVATE Bayu::ToolkitBase)
+    add_test(NAME app-shortcut COMMAND app-shortcut-test)
 
     add_executable(display-settings-test tests/display_settings_test.cpp src/display_settings.cpp)
     target_include_directories(display-settings-test PRIVATE src)

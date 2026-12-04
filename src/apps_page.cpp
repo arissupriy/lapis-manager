@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <utility>
 
+#include "access_details.h"
+#include "app_shortcut.h"
 #include "design.h"
 #include "runtime_controller.h"
 #include "ui/icon.h"
@@ -15,6 +17,13 @@
 namespace {
 
 using namespace bayu::ui;
+
+std::string appIconPath(const std::string& data, const std::string& package)
+{
+    const auto icon = std::filesystem::path(data) / "icons" / (package + ".png");
+    std::error_code error;
+    return !data.empty() && std::filesystem::is_regular_file(icon, error) ? icon.string() : "";
+}
 
 class AppRow : public Column
 {
@@ -37,6 +46,7 @@ public:
         detail = labels->addChild<Label>();
         design::style(*detail, design::TextStyle::Secondary);
         detail->setElide(Label::Elide::Middle);
+        shortcut = design::addButton(*row, "Pintasan…", "bookmark-new-symbolic");
         action = design::addButton(*row, "Buka", "go-next-symbolic");
         addChild<design::Divider>()->setLayoutHints(design::fillWidth);
     }
@@ -44,6 +54,7 @@ public:
     ThemeIcon* icon;
     Label* title;
     Label* detail;
+    design::ActionButton* shortcut;
     design::ActionButton* action;
 };
 
@@ -127,11 +138,9 @@ AppsPage::AppsPage(Window& window, bayu::base::EventLoop& loop, RuntimeControlle
     m_list->bindItem = [this](View* view, std::size_t index) {
         auto& row = static_cast<AppRow&>(*view);
         const auto& app = m_catalogs[m_catalog][m_results[index]];
-        const auto& data = m_runtime.status().dataDirectory;
-        const auto icon = std::filesystem::path(data) / "icons" / (app.package + ".png");
-        std::error_code error;
-        if (!data.empty() && std::filesystem::is_regular_file(icon, error)) {
-            row.icon->setIconName(icon.string());
+        const auto icon = appIconPath(m_runtime.status().dataDirectory, app.package);
+        if (!icon.empty()) {
+            row.icon->setIconName(icon);
             row.icon->setColor(std::nullopt);
         } else {
             row.icon->setIconName("package-x-generic-symbolic");
@@ -141,7 +150,11 @@ AppsPage::AppsPage(Window& window, bayu::base::EventLoop& loop, RuntimeControlle
         row.title->setToolTip(app.label);
         row.detail->setText(m_catalog == 0 ? app.package : "Kode versi " + app.versionCode);
         row.action->setToolTip(app.package);
+        row.shortcut->setVisible(m_catalog == 0);
         if (m_catalog == 0) {
+            row.shortcut->setName("Pintasan " + app.label);
+            row.shortcut->setToolTip("Kelola pintasan " + app.label + " di menu Bayu");
+            row.shortcut->onClicked = [this, app] { openShortcutDialog(app); };
             row.action->setAction("Buka", "media-playback-start-symbolic", design::ActionTone::Secondary);
             row.action->setName("Buka " + app.label);
             row.action->onClicked = [this, package = app.package] {
@@ -342,6 +355,78 @@ void AppsPage::finished(int exitCode, bool crashed)
         showNotice("Permintaan buka dikirim ke Android.");
     }
     updateRuntime();
+}
+
+void AppsPage::openShortcutDialog(const AndroidApp& app)
+{
+    auto* parent = window();
+    if (!parent)
+        return;
+    const auto applications = userApplicationsDirectory();
+    const auto shortcut = readAppShortcut(applications, app.package);
+    const bool managed = shortcut.state == ShortcutState::Managed;
+    const bool available = shortcut.state != ShortcutState::Unavailable;
+    m_shortcutDialog = std::make_unique<DialogWindow>(parent, "Pintasan menu Bayu", 520);
+    auto* body = m_shortcutDialog->setContent<Column>();
+    body->setMargins(Margins::all(design::spaceLarge));
+    body->setSpacing(design::spaceMedium);
+
+    auto* appTitle = body->addChild<Label>(app.label);
+    design::style(*appTitle, design::TextStyle::Section);
+    appTitle->setWrap(true);
+    appTitle->setMaximumLineCount(2);
+    auto* field = body->addChild<Column>();
+    field->setLayoutHints(design::fillWidth);
+    field->setSpacing(design::spaceSmall);
+    design::style(*field->addChild<Label>("Nama di menu Bayu"), design::TextStyle::Body);
+    auto* name = field->addChild<TextField>(managed ? shortcut.name : app.label + " (Android)");
+    name->setName("Nama di menu Bayu");
+    name->setMaximumLength(100);
+    name->setSelectByMouse(true);
+    name->setEnabled(available);
+    name->setLayoutHints({.fillWidth = true, .preferredHeight = design::controlHeight, .margins = {}});
+    auto* feedback = field->addChild<Label>(available ? "" : "Lokasi pintasan ini tidak dapat digunakan.");
+    feedback->setWrap(true);
+    feedback->setColor(ColorRecipe(design::Color::ErrorText));
+    feedback->setVisible(!available);
+
+    auto* actions = body->addChild<Row>();
+    actions->setLayoutHints(design::fillWidth);
+    actions->setSpacing(design::spaceSmall);
+    auto* remove = design::addButton(*actions, "Hapus pintasan", "user-trash-symbolic", design::ActionTone::Danger);
+    remove->setVisible(managed);
+    actions->addStretch();
+    auto* cancel = design::addButton(*actions, "Batal", "window-close-symbolic");
+    auto* save = design::addButton(*actions, "Simpan pintasan", "document-save-symbolic", design::ActionTone::Primary);
+    const auto updateSave = [name, save, available] {
+        save->setEnabled(available && name->text().find_first_not_of(' ') != std::string::npos);
+    };
+    name->onTextChanged = updateSave;
+    updateSave();
+    cancel->onClicked = [this] { m_shortcutDialog->close(); };
+    remove->onClicked = [this, applications, package = app.package, feedback] {
+        if (removeAppShortcut(applications, package)) {
+            showNotice("Pintasan dihapus dari menu Bayu.");
+            updateControls();
+            m_shortcutDialog->close();
+        } else {
+            feedback->setText("Pintasan tidak dapat dihapus.");
+            feedback->setVisible(true);
+        }
+    };
+    save->onClicked = [this, applications, package = app.package, name, feedback] {
+        if (saveAppShortcut(applications, package, name->text(), appIconPath(m_runtime.status().dataDirectory, package))) {
+            showNotice("Pintasan disimpan di menu Bayu.");
+            updateControls();
+            m_shortcutDialog->close();
+        } else {
+            feedback->setText("Pintasan tidak dapat disimpan. Periksa nama dan izin direktori aplikasi.");
+            feedback->setVisible(true);
+        }
+    };
+    name->onAccepted = save->onClicked;
+    m_shortcutDialog->show();
+    name->setFocus(FocusReason::Keyboard);
 }
 
 void AppsPage::confirmRemoval(const AndroidApp& app)

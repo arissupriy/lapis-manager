@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -51,12 +52,14 @@ private:
     void finished(int exitCode, bool crashed);
     void confirmRemoval(const AndroidApp& app);
     void openIntentDialog();
+    void openShortcutDialog(const AndroidApp& app);
 
     RuntimeController& m_runtime;
     bayu::base::Process m_process;
     bayu::ui::FileChooser m_picker;
     bayu::ui::DialogWindow m_removeDialog;
     bayu::ui::DialogWindow m_intentDialog;
+    std::unique_ptr<bayu::ui::DialogWindow> m_shortcutDialog;
     std::array<std::vector<AndroidApp>, 2> m_catalogs;
     std::array<bool, 2> m_loaded{};
     std::vector<std::size_t> m_results;

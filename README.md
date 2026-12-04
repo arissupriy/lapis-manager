@@ -51,6 +51,8 @@ Di tab **Aplikasi Aktif**, urutkan paket menurut CPU yang terukur dari proses an
 
 **Detail** menampilkan PID host, PID Android, CPU, dan RSS per proses. Dari detail paket, pilih **Buka aplikasi** atau **Izin aplikasi** untuk membuka halaman info paket di Android. Tab **Jendela Bayu** cocokkan ID Wayland paket dengan cuplikan daftar jendela dari layanan debug Bayu jika tersedia. Tab **Log** mengambil hingga 200 baris dari PID dan UID Android yang dipilih setelah otorisasi administrator.
 
+Di **Aplikasi → Pintasan…**, beri nama pintasan Android dan pilih **Simpan pintasan** untuk menambahkannya ke menu Bayu. Buka dialog yang sama untuk mengganti nama atau menghapus pintasan yang dibuat di Lapis Manager. Pintasan tersimpan per akun dan membuka paket melalui `lapis app launch`.
+
 Di **Izin & Akses**, pilih **Periksa status** untuk mengecek koneksi ADB ke alamat Android LAPIS. Paket `android-tools` menyediakan ADB. **Sambungkan** menjalankan `lapis adb connect`, yang mengotorisasi kunci komputer. **Putuskan** mengakhiri sambungan ke alamat LAPIS. Android menyimpan otorisasi kunci secara terpisah. Panel **Folder bersama** menunjukkan direktori host yang dipasang sebagai `/data`.
 
 **Asosiasi berkas** membaca entri LAPIS dari konfigurasi MIME desktop dan menampilkan handler per tipe yang dikelola Lapis Manager. **Cabut asosiasi** menghapus handler milik Manager pada akun pengguna. Pembuatan asosiasi untuk membuka berkas dari Bayu File Manager masuk tahap App Wrapper.
@@ -78,6 +80,6 @@ Gunakan label status yang terbaca bersama warna semantiknya. Pertahankan posisi 
 
 ## Pengujian
 
-Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi, katalog aplikasi, pengaturan tampilan, argumen Binder, metrik kontainer dan proses, serta status ADB dan pencabutan handler MIME. Uji helper impor dengan `go -C importer test ./...`.
+Jalankan `ctest --test-dir build --output-on-failure` untuk menguji kontrol sesi, katalog dan pintasan aplikasi, pengaturan tampilan, argumen Binder, metrik kontainer dan proses, serta status ADB dan pencabutan handler MIME. Uji helper impor dengan `go -C importer test ./...`.
 
 Kontribusi mengikuti lisensi [MIT](LICENSE). Untuk laporan masalah, sertakan versi LAPIS, versi Bayu, dan langkah reproduksi. Sumber resmi untuk pengembangan adalah [LAPIS](https://github.com/igos-nusantara/lapis) dan [Bayu Toolkit](https://github.com/igos-nusantara/bayu/tree/main/components/bayu-toolkit).
