@@ -3,6 +3,7 @@
 #include "tray_ids.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -38,16 +39,21 @@ using Icon = std::tuple<int32_t, int32_t, std::vector<uint8_t>>;
 using ToolTip = std::tuple<std::string, std::vector<Icon>, std::string, std::string>;
 using Layout = std::tuple<int32_t, VariantMap, std::vector<Variant>>;
 using MenuEvent = std::tuple<int32_t, std::string, Variant, uint32_t>;
+using UpdatedMenuItems = std::vector<std::tuple<int32_t, VariantMap>>;
+using RemovedMenuProperties = std::vector<std::tuple<int32_t, std::vector<std::string>>>;
 
 enum MenuId : int32_t {
     Root, State, Cpu, Memory, Windows, Separator, Start, Pause, Resume, Open, Quit,
 };
 
+constexpr std::array summaryRows{State, Cpu, Memory, Windows};
+
 class Tray
 {
 public:
     Tray(EventLoop& loop, Connection& session, std::string program)
-        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop), m_summaryTimer(&loop),
+        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop),
+          m_summaryTimer(&loop), m_liveTimer(&loop),
           m_item(&session, itemPath, itemInterface), m_menu(&session, menuPath, menuInterface)
     {
         m_runtime.onChanged = [this] {
@@ -55,9 +61,15 @@ public:
             m_item.emitSignal("NewToolTip");
             m_item.emitSignal("NewStatus", status());
             m_menu.emitSignal("LayoutUpdated", ++m_revision, int32_t{Root});
+            publishSummaryChanges();
         };
         m_summaryTimer.setSingleShot(true);
         m_summaryTimer.onTimeout = [this] { finishSummary(); };
+        m_liveTimer.onTimeout = [this] {
+            sampleCounters();
+            readWindows();
+            publishSummaryChanges();
+        };
     }
 
     bool start()
@@ -161,18 +173,56 @@ private:
             return found == properties.end() ? Variant(std::string{}) : found->second;
         });
         m_menu.addMethod("AboutToShow", "i", "b", [this](MethodCall& call) { prepareSummary(call); });
-        m_menu.addMethod("Event", [this](int32_t id, const std::string& event, const Variant&, uint32_t) {
-            if (event == "clicked")
-                activate(id);
+        m_menu.addMethod("Event", "isvu", "", [this](MethodCall& call) {
+            MenuEvent event;
+            if (std::apply([&](auto&... args) { return call.read(args...); }, event))
+                menuEvent(event, call.message().sender());
+            call.reply();
         });
-        m_menu.addMethod("EventGroup", [this](const std::vector<MenuEvent>& events) {
-            for (const auto& event : events)
-                if (std::get<1>(event) == "clicked")
-                    activate(std::get<0>(event));
-            return std::vector<int32_t>{};
+        m_menu.addMethod("EventGroup", "a(isvu)", "ai", [this](MethodCall& call) {
+            std::vector<MenuEvent> events;
+            if (call.read(events)) {
+                const auto sender = call.message().sender();
+                for (const auto& event : events)
+                    menuEvent(event, sender);
+            }
+            call.reply(std::vector<int32_t>{});
         });
         m_menu.addSignal("LayoutUpdated", "ui");
+        m_menu.addSignal("ItemsPropertiesUpdated", "a(ia{sv})a(ias)");
         return m_menu.publish();
+    }
+
+    void menuEvent(const MenuEvent& event, const std::string& sender)
+    {
+        const auto& [id, name, data, timestamp] = event;
+        if (name == "clicked") {
+            activate(id);
+        } else if (id == Root && sender.starts_with(':')) {
+            if (name == "opened" && sender != m_liveHost) {
+                m_liveHost = sender;
+                m_liveHostWatch = m_session.watchName(sender, [this](const std::string& owner) {
+                    if (owner.empty())
+                        stopLiveSummary();
+                });
+                if (!m_liveHost.empty()) {
+                    for (std::size_t i = 0; i < summaryRows.size(); ++i)
+                        m_liveLabels[i] = summaryLabel(summaryRows[i]);
+                    m_liveTimer.start(1s);
+                }
+            } else if (name == "closed" && sender == m_liveHost) {
+                stopLiveSummary();
+            }
+        }
+    }
+
+    void stopLiveSummary()
+    {
+        m_liveTimer.stop();
+        m_liveHost.clear();
+        m_liveHostWatch = {};
+        if (!m_prepare)
+            m_windowsRequest.reset();
     }
 
     void prepareSummary(MethodCall& call)
@@ -183,28 +233,69 @@ private:
             return;
         }
         m_prepare = call;
+        m_history.suspend();
         m_history.record(readMonitorCounters(m_cgroup), MonitorClock::now());
-        m_androidWindows.reset();
-        Proxy windows(&m_session, windowDebug, "/org/bayu/WindowDebug1", windowDebug);
-        windows.setTimeout(80ms);
-        m_windowsRequest = windows.callAsync("ListWindows", [this](const Reply& reply) {
-            if (const auto json = reply.value<std::string>())
-                m_androidWindows = countTrayAndroidWindows(*json);
-        });
+        readWindows();
         // Bayu waits up to 250 ms for the menu. Sample CPU once within that window.
         m_summaryTimer.start(110ms);
     }
 
+    void readWindows()
+    {
+        Proxy windows(&m_session, windowDebug, "/org/bayu/WindowDebug1", windowDebug);
+        windows.setTimeout(80ms);
+        m_windowsRequest = windows.callAsync("ListWindows", [this](const Reply& reply) {
+            const auto json = reply.value<std::string>();
+            m_androidWindows = json ? countTrayAndroidWindows(*json) : std::nullopt;
+            publishSummaryChanges();
+        });
+        if (m_windowsRequest.isNull())
+            m_androidWindows.reset();
+    }
+
     void finishSummary()
     {
-        m_windowsRequest.reset();
+        sampleCounters();
+        m_prepare->reply(true);
+        m_prepare.reset();
+    }
+
+    void sampleCounters()
+    {
         m_counters = readMonitorCounters(m_cgroup);
         m_history.record(m_counters, MonitorClock::now());
         m_cpu = m_history.points().empty() ? std::nullopt :
             m_history.points().back().values[static_cast<std::size_t>(Metric::Cpu)];
-        m_history = {};
-        m_prepare->reply(true);
-        m_prepare.reset();
+    }
+
+    std::string summaryLabel(int32_t id) const
+    {
+        switch (id) {
+        case State: return stateLabel();
+        case Cpu: return "CPU · " + (m_cpu && m_counters.state == MonitorState::Running ?
+            formatMonitorNumber(*m_cpu, 2) + " inti" : "—");
+        case Memory: return "RAM · " + (m_counters.memoryBytes ?
+            formatMonitorBytes(static_cast<double>(*m_counters.memoryBytes)) : "—");
+        case Windows: return "Jendela Android · " + (m_runtime.status().state == RuntimeState::Stopped ? "0" :
+            m_androidWindows ? std::to_string(*m_androidWindows) : "—");
+        default: return {};
+        }
+    }
+
+    void publishSummaryChanges()
+    {
+        if (m_liveHost.empty())
+            return;
+        UpdatedMenuItems updated;
+        for (std::size_t i = 0; i < summaryRows.size(); ++i) {
+            const auto label = summaryLabel(summaryRows[i]);
+            if (label == m_liveLabels[i])
+                continue;
+            m_liveLabels[i] = label;
+            updated.emplace_back(summaryRows[i], VariantMap{{"label", label}});
+        }
+        if (!updated.empty())
+            m_menu.emitSignal("ItemsPropertiesUpdated", updated, RemovedMenuProperties{});
     }
 
     std::string status() const
@@ -235,13 +326,10 @@ private:
         };
         switch (id) {
         case Root: properties = {{"children-display", std::string("submenu")}}; break;
-        case State: entry(stateLabel(), "phone-symbolic", false); break;
-        case Cpu: entry("CPU · " + (m_cpu && m_counters.state == MonitorState::Running ?
-            formatMonitorNumber(*m_cpu, 2) + " inti" : "—"), "cpu-symbolic", false); break;
-        case Memory: entry("RAM · " + (m_counters.memoryBytes ?
-            formatMonitorBytes(static_cast<double>(*m_counters.memoryBytes)) : "—"), "ram-symbolic", false); break;
-        case Windows: entry("Jendela Android · " + (m_runtime.status().state == RuntimeState::Stopped ? "0" :
-            m_androidWindows ? std::to_string(*m_androidWindows) : "—"), "view-grid-symbolic", false); break;
+        case State: entry(summaryLabel(id), "phone-symbolic", false); break;
+        case Cpu: entry(summaryLabel(id), "cpu-symbolic", false); break;
+        case Memory: entry(summaryLabel(id), "ram-symbolic", false); break;
+        case Windows: entry(summaryLabel(id), "view-grid-symbolic", false); break;
         case Separator: properties = {{"type", std::string("separator")}}; break;
         case Start: entry("Mulai Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Start), m_runtime.status().state == RuntimeState::Stopped); break;
@@ -297,7 +385,11 @@ private:
     std::string m_program;
     RuntimeController m_runtime;
     Timer m_summaryTimer;
+    Timer m_liveTimer;
     std::optional<MethodCall> m_prepare;
+    std::string m_liveHost;
+    NameWatch m_liveHostWatch;
+    std::array<std::string, summaryRows.size()> m_liveLabels;
     PendingCall m_cgroupRequest;
     PendingCall m_windowsRequest;
     std::filesystem::path m_cgroup = std::filesystem::path(cgroupRoot) / "machine.slice" / androidService;

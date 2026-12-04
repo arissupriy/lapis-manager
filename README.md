@@ -55,7 +55,7 @@ Doctor, Status, dan impor offline GAPPS + MAINLINE sudah tersedia. Pemasangan im
 
 Pilih **Aktifkan tray** di Runtime untuk menampilkan ikon Lapis Manager di panel Bayu. Klik ikon untuk melihat status Android, CPU, RAM, jumlah jendela, dan aksi sesi yang tersedia. **Buka Lapis Manager** membuka jendela utama. **Quit App** menutup Manager dan tray tanpa menghentikan sesi Android. Klik ikon lagi, klik di luar popup, atau tekan Esc untuk menutup ringkasan.
 
-Panel Bayu menampilkan popup dengan komponen tray native miliknya. Proses `lapis-manager-tray` mengambil satu cuplikan metrik setiap kali popup dibuka. Sasaran tray saat idle adalah paling banyak 10 MB PSS dan CPU mendekati nol.
+Panel Bayu menampilkan popup dengan komponen tray native miliknya. Proses `lapis-manager-tray` mengambil sampel setiap detik selama popup terbuka dan berhenti saat popup ditutup. Bayu memerlukan [dukungan pembaruan label](contrib/bayu/refresh-open-tray-menu.patch) agar angka yang berubah terlihat di popup yang sama. Bayu 0.3.6 menampilkan cuplikan saat popup dibuka. Sasaran tray saat idle adalah paling banyak 10 MB PSS dan CPU mendekati nol.
 
 **Monitor Runtime** membaca cgroup v2 milik `lapis-android.service`. CPU ditampilkan dalam jumlah inti yang terpakai, RAM berdasarkan `memory.current`, dan I/O berdasarkan perubahan penghitung perangkat yang dicatat cgroup. Riwayat hingga 10 menit disimpan dalam memori. Sampel diambil setiap detik ketika halaman Monitor dipilih dan dimulai dari baseline baru saat kembali ke halaman itu atau saat sesi berganti.
 
