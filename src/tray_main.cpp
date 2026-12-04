@@ -11,7 +11,10 @@
 #include "base/dbus.h"
 #include "base/event_loop.h"
 #include "base/process.h"
+#include "base/timer.h"
+#include "monitor_metrics.h"
 #include "runtime_controller.h"
+#include "tray_windows.h"
 
 namespace {
 
@@ -26,6 +29,10 @@ constexpr char itemPath[] = "/StatusNotifierItem";
 constexpr char menuInterface[] = "com.canonical.dbusmenu";
 constexpr char menuPath[] = "/Menu";
 constexpr char systemd[] = "org.freedesktop.systemd1";
+constexpr char androidUnit[] = "/org/freedesktop/systemd1/unit/lapis_2dandroid_2eservice";
+constexpr char androidService[] = "lapis-android.service";
+constexpr char cgroupRoot[] = "/sys/fs/cgroup";
+constexpr char windowDebug[] = "org.bayu.WindowDebug1";
 
 using Icon = std::tuple<int32_t, int32_t, std::vector<uint8_t>>;
 using ToolTip = std::tuple<std::string, std::vector<Icon>, std::string, std::string>;
@@ -33,14 +40,14 @@ using Layout = std::tuple<int32_t, VariantMap, std::vector<Variant>>;
 using MenuEvent = std::tuple<int32_t, std::string, Variant, uint32_t>;
 
 enum MenuId : int32_t {
-    Root, State, Open, Start, Pause, Resume, Refresh, Separator, Quit,
+    Root, State, Cpu, Memory, Windows, Separator, Start, Pause, Resume, Open, Quit,
 };
 
 class Tray
 {
 public:
     Tray(EventLoop& loop, Connection& session, std::string program)
-        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop), m_summary(&loop),
+        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop), m_summaryTimer(&loop),
           m_item(&session, itemPath, itemInterface), m_menu(&session, menuPath, menuInterface)
     {
         m_runtime.onChanged = [this] {
@@ -49,14 +56,8 @@ public:
             m_item.emitSignal("NewStatus", status());
             m_menu.emitSignal("LayoutUpdated", ++m_revision, int32_t{Root});
         };
-        m_summary.onFinished = [this](int code, bool crashed) {
-            if (crashed)
-                return;
-            if (code == tray::openFromSummary)
-                openWindow(m_summary.standardOutput());
-            else if (code == tray::quitFromSummary)
-                quitManager();
-        };
+        m_summaryTimer.setSingleShot(true);
+        m_summaryTimer.onTimeout = [this] { finishSummary(); };
     }
 
     bool start()
@@ -75,8 +76,18 @@ public:
         m_sessionChanges = systemdChanges(m_session, "/org/freedesktop/systemd1/unit/lapis_2dsession_2eservice");
         m_sessionSubscription = subscribeSystemd(m_session);
         if (auto* system = Connection::system(&m_loop)) {
-            m_systemChanges = systemdChanges(*system, "/org/freedesktop/systemd1/unit/lapis_2dandroid_2eservice");
+            m_systemChanges = systemdChanges(*system, androidUnit);
             m_systemSubscription = subscribeSystemd(*system);
+            Proxy unit(system, systemd, androidUnit, "org.freedesktop.systemd1.Service");
+            unit.setTimeout(1s);
+            m_cgroupRequest = unit.getPropertyAsync("ControlGroup", [this](const Reply& reply) {
+                const auto value = reply.value<Variant>();
+                if (!value)
+                    return;
+                const std::filesystem::path path(value->value<std::string>());
+                if (path.is_absolute() && path.filename() == androidService && path.lexically_normal() == path)
+                    m_cgroup = std::filesystem::path(cgroupRoot) / path.relative_path();
+            });
         }
         m_runtime.refresh();
         return true;
@@ -112,12 +123,12 @@ private:
         m_item.addProperty("Status", [this] { return status(); });
         m_item.addProperty("IconName", [] { return std::string("phone-symbolic"); });
         m_item.addProperty("AttentionIconName", [] { return std::string("dialog-warning-symbolic"); });
-        m_item.addProperty("ItemIsMenu", [] { return false; });
+        m_item.addProperty("ItemIsMenu", [] { return true; });
         m_item.addProperty("Menu", [] { return ObjectPath{menuPath}; });
         m_item.addProperty("ToolTip", [this] {
             return ToolTip{"phone-symbolic", {}, "Lapis Manager", stateLabel()};
         });
-        m_item.addMethod("Activate", [this](int32_t x, int32_t y) { toggleSummary(x, y); });
+        m_item.addMethod("Activate", [](int32_t, int32_t) {});
         m_item.addMethod("SecondaryActivate", [this](int32_t, int32_t) { openWindow(); });
         m_item.addMethod("ProvideXdgActivationToken", [this](std::string token) { m_token = std::move(token); });
         m_item.addSignal("NewStatus", "s");
@@ -149,10 +160,7 @@ private:
             const auto found = properties.find(key);
             return found == properties.end() ? Variant(std::string{}) : found->second;
         });
-        m_menu.addMethod("AboutToShow", [this](int32_t) {
-            m_runtime.refresh();
-            return false;
-        });
+        m_menu.addMethod("AboutToShow", "i", "b", [this](MethodCall& call) { prepareSummary(call); });
         m_menu.addMethod("Event", [this](int32_t id, const std::string& event, const Variant&, uint32_t) {
             if (event == "clicked")
                 activate(id);
@@ -165,6 +173,38 @@ private:
         });
         m_menu.addSignal("LayoutUpdated", "ui");
         return m_menu.publish();
+    }
+
+    void prepareSummary(MethodCall& call)
+    {
+        int32_t id{};
+        if (!call.read(id) || id != Root || m_prepare) {
+            call.reply(false);
+            return;
+        }
+        m_prepare = call;
+        m_history.record(readMonitorCounters(m_cgroup), MonitorClock::now());
+        m_androidWindows.reset();
+        Proxy windows(&m_session, windowDebug, "/org/bayu/WindowDebug1", windowDebug);
+        windows.setTimeout(80ms);
+        m_windowsRequest = windows.callAsync("ListWindows", [this](const Reply& reply) {
+            if (const auto json = reply.value<std::string>())
+                m_androidWindows = countTrayAndroidWindows(*json);
+        });
+        // Bayu waits up to 250 ms for the menu. Sample CPU once within that window.
+        m_summaryTimer.start(110ms);
+    }
+
+    void finishSummary()
+    {
+        m_windowsRequest.reset();
+        m_counters = readMonitorCounters(m_cgroup);
+        m_history.record(m_counters, MonitorClock::now());
+        m_cpu = m_history.points().empty() ? std::nullopt :
+            m_history.points().back().values[static_cast<std::size_t>(Metric::Cpu)];
+        m_history = {};
+        m_prepare->reply(true);
+        m_prepare.reset();
     }
 
     std::string status() const
@@ -196,16 +236,21 @@ private:
         switch (id) {
         case Root: properties = {{"children-display", std::string("submenu")}}; break;
         case State: entry(stateLabel(), "phone-symbolic", false); break;
-        case Open: entry("Buka Lapis Manager", "window-new-symbolic"); break;
+        case Cpu: entry("CPU · " + (m_cpu && m_counters.state == MonitorState::Running ?
+            formatMonitorNumber(*m_cpu, 2) + " inti" : "—"), "cpu-symbolic", false); break;
+        case Memory: entry("RAM · " + (m_counters.memoryBytes ?
+            formatMonitorBytes(static_cast<double>(*m_counters.memoryBytes)) : "—"), "ram-symbolic", false); break;
+        case Windows: entry("Jendela Android · " + (m_runtime.status().state == RuntimeState::Stopped ? "0" :
+            m_androidWindows ? std::to_string(*m_androidWindows) : "—"), "view-grid-symbolic", false); break;
+        case Separator: properties = {{"type", std::string("separator")}}; break;
         case Start: entry("Mulai Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Start), m_runtime.status().state == RuntimeState::Stopped); break;
         case Pause: entry("Jeda Android", "media-playback-pause-symbolic",
             m_runtime.canPerform(RuntimeAction::Freeze), m_runtime.status().state == RuntimeState::Running); break;
         case Resume: entry("Lanjutkan Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Resume), m_runtime.status().state == RuntimeState::Frozen); break;
-        case Refresh: entry("Perbarui status", "view-refresh-symbolic", !m_runtime.busy()); break;
-        case Separator: properties = {{"type", std::string("separator")}}; break;
-        case Quit: entry("Keluar dari tray", "application-exit-symbolic"); break;
+        case Open: entry("Buka Lapis Manager", "window-new-symbolic"); break;
+        case Quit: entry("Quit App", "application-exit-symbolic"); break;
         }
         if (!names.empty())
             std::erase_if(properties, [&](const auto& item) {
@@ -221,14 +266,14 @@ private:
         case Start: m_runtime.perform(RuntimeAction::Start); break;
         case Pause: m_runtime.perform(RuntimeAction::Freeze); break;
         case Resume: m_runtime.perform(RuntimeAction::Resume); break;
-        case Refresh: m_runtime.refresh(); break;
-        case Quit: m_loop.post([this] { m_loop.quit(); }); break;
+        case Quit: quitManager(); break;
         default: break;
         }
     }
 
-    void openWindow(std::string token)
+    void openWindow()
     {
+        const auto token = std::exchange(m_token, {});
         Proxy window(&m_session, tray::windowService, tray::windowPath, tray::windowService);
         window.setTimeout(1s);
         if (window.call("Activate", token))
@@ -237,22 +282,6 @@ private:
             Process::startDetached(m_program);
         else
             Process::startDetached("/usr/bin/env", {"XDG_ACTIVATION_TOKEN=" + token, m_program});
-    }
-
-    void openWindow()
-    {
-        openWindow(std::exchange(m_token, {}));
-    }
-
-    void toggleSummary(int32_t x, int32_t y)
-    {
-        auto token = std::exchange(m_token, {});
-        if (m_summary.isRunning()) {
-            m_summary.terminate();
-            return;
-        }
-        m_summary.start("/usr/bin/env", {"XDG_ACTIVATION_TOKEN=" + token, m_program,
-            tray::summaryArgument, std::to_string(x), std::to_string(y)});
     }
 
     void quitManager()
@@ -267,7 +296,15 @@ private:
     Connection& m_session;
     std::string m_program;
     RuntimeController m_runtime;
-    Process m_summary;
+    Timer m_summaryTimer;
+    std::optional<MethodCall> m_prepare;
+    PendingCall m_cgroupRequest;
+    PendingCall m_windowsRequest;
+    std::filesystem::path m_cgroup = std::filesystem::path(cgroupRoot) / "machine.slice" / androidService;
+    MonitorHistory m_history;
+    MonitorCounters m_counters;
+    std::optional<double> m_cpu;
+    std::optional<std::size_t> m_androidWindows;
     Object m_item;
     Object m_menu;
     NameWatch m_watcher;

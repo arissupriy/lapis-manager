@@ -32,7 +32,7 @@ add_executable(${PROJECT_NAME}
     src/runtime_controller.cpp src/runtime_page.cpp src/display_page.cpp src/display_settings.cpp
     src/diagnostics_page.cpp src/debug_page.cpp src/binder_arguments.cpp src/access_page.cpp src/access_details.cpp
     src/monitor_page.cpp src/monitor_metrics.cpp src/active_apps_view.cpp src/active_apps_metrics.cpp src/app_details_dialog.cpp
-    src/window_presets.cpp src/tray_summary.cpp src/tray_layout.cpp
+    src/window_presets.cpp
 )
 add_dependencies(${PROJECT_NAME} lapis-manager-image-importer)
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -41,7 +41,8 @@ set_target_properties(${PROJECT_NAME} PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(${PROJECT_NAME} PRIVATE LAPIS_MANAGER_VERSION="${PROJECT_VERSION}")
 target_link_libraries(${PROJECT_NAME} PRIVATE Bayu::Toolkit)
 
-add_executable(lapis-manager-tray src/tray_main.cpp src/runtime_controller.cpp)
+add_executable(lapis-manager-tray
+    src/tray_main.cpp src/tray_windows.cpp src/runtime_controller.cpp src/monitor_metrics.cpp)
 target_compile_features(lapis-manager-tray PRIVATE cxx_std_20)
 set_target_properties(lapis-manager-tray PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(lapis-manager-tray PRIVATE Bayu::ToolkitBase)
@@ -107,12 +108,12 @@ if(BUILD_TESTING)
     target_link_libraries(window-presets-test PRIVATE Bayu::ToolkitBase)
     add_test(NAME window-presets COMMAND window-presets-test)
 
-    add_executable(tray-layout-test tests/tray_layout_test.cpp src/tray_layout.cpp)
-    target_include_directories(tray-layout-test PRIVATE src)
-    target_compile_features(tray-layout-test PRIVATE cxx_std_20)
-    set_target_properties(tray-layout-test PROPERTIES CXX_EXTENSIONS OFF)
-    target_link_libraries(tray-layout-test PRIVATE Bayu::ToolkitBase)
-    add_test(NAME tray-layout COMMAND tray-layout-test)
+    add_executable(tray-windows-test tests/tray_windows_test.cpp src/tray_windows.cpp)
+    target_include_directories(tray-windows-test PRIVATE src)
+    target_compile_features(tray-windows-test PRIVATE cxx_std_20)
+    set_target_properties(tray-windows-test PROPERTIES CXX_EXTENSIONS OFF)
+    target_link_libraries(tray-windows-test PRIVATE Bayu::ToolkitBase)
+    add_test(NAME tray-windows COMMAND tray-windows-test)
 endif()
 
 install(TARGETS ${PROJECT_NAME} lapis-manager-tray RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

@@ -21,7 +21,6 @@
 #include "runtime_controller.h"
 #include "runtime_page.h"
 #include "tray_ids.h"
-#include "tray_summary.h"
 #include "ui/application.h"
 #include "ui/icon.h"
 #include "ui/label.h"
@@ -38,9 +37,6 @@ enum class Page { Runtime, Monitor, Apps, Access, Display, Doctor, Import };
 
 int main(int argc, char** argv)
 {
-    if (argc > 1 && std::string_view(argv[1]) == tray::summaryArgument)
-        return showTraySummary(argc, argv);
-
     if (argc == 2 && std::string_view(argv[1]) == "--version") {
         std::printf("%s %s\n", applicationName, LAPIS_MANAGER_VERSION);
         return 0;

@@ -1,6 +1,6 @@
-# Kartu ringkasan tray Lapis Manager
+# Eksplorasi desain kartu tray Lapis Manager
 
-Klik ikon Lapis Manager di panel Bayu untuk membaca status Android dalam satu pandangan. Kartu mengikuti tema desktop dan muncul di sisi panel yang menghadap area kerja, sejajar dengan ikon tray.
+Dokumen ini menyimpan eksplorasi awal untuk kartu kustom. Lapis Manager saat ini memakai popup tray yang digambar dan ditempatkan langsung oleh panel Bayu. Cara menggunakannya ada di [README utama](../../../README.md).
 
 ![Pratinjau tema gelap dengan status Android berjalan, CPU 0,42 inti, RAM 1,8 GiB, dua jendela, dan dua tombol di bagian bawah](berjalan-gelap.png)
 
