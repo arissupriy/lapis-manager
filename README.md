@@ -4,6 +4,16 @@ Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusa
 
 **Runtime** adalah halaman awal untuk melihat dan mengendalikan sesi Android. **Monitor** menampilkan CPU, RAM, dan I/O disk kontainer. **Aplikasi** menampilkan aplikasi yang bisa dibuka dan paket pengguna yang terpasang. **Izin & Akses** menampilkan sambungan ADB, folder yang dipasang LAPIS, dan asosiasi berkas desktop. **Tampilan** mengatur skala dan jendela Android. **Doctor** memeriksa kesiapan mesin melalui `lapis doctor`, dan **Impor image** membuka pemilih ZIP System GAPPS dan Vendor MAINLINE.
 
+## Tangkapan layar
+
+![Monitor Runtime dalam tema gelap dengan grafik CPU, RAM, serta laju baca dan tulis disk](gallery/screenshots/monitor.png)
+
+| Aplikasi Android | Impor image offline |
+| --- | --- |
+| [![Katalog aplikasi Android dengan pencarian, tombol pintasan, dan tombol buka aplikasi](gallery/screenshots/aplikasi.png)](data/screenshots/aplikasi.png) | [![Impor offline dengan pemilih ZIP System GAPPS dan Vendor MAINLINE](gallery/screenshots/impor-image.png)](data/screenshots/impor-image.png) |
+
+Tangkapan layar memakai data demonstrasi. [Lihat galeri lengkap](gallery/screenshots/).
+
 ## Build di IGN Ciremai
 
 Siapkan LAPIS, CMake 3.22 atau lebih baru, compiler C++20, Go 1.23 atau lebih baru, agen Polkit Bayu, dan paket Bayu yang menyediakan `BayuToolkitConfig.cmake` serta header Bayu Toolkit. Paket `bayu-desktop` pada IGN yang dipakai untuk pengembangan sudah menyertakan SDK ini. Build pertama mengambil dependensi TOML Go, kemudian impor dapat berjalan offline.
