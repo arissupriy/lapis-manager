@@ -1,10 +1,10 @@
 # Desain ringkasan tray Lapis Manager
 
-Versi ini mengikuti dimensi Pusat Kontrol Bayu. Panel menjadi induk popup, memakai permukaan dan tema desktop, serta menutup popup ketika pengguna berpindah ke panel lain. Pratinjau memakai Bayu Toolkit dan data demonstrasi. Kartu ini memerlukan dukungan tampilan dari shell Bayu. [Implementasi tray saat ini](../../../README.md)
+Kartu ini mengikuti dimensi Pusat Kontrol Bayu. Panel menjadi induk popup, memakai tema desktop, dan menutup popup ketika pengguna berpindah ke panel lain. Tangkapan di bawah berasal dari renderer kartu dalam sesi uji dengan data demonstrasi.
 
 | Tema gelap | Tema terang |
 | --- | --- |
-| ![Android berjalan. CPU 0,42 inti, RAM 1,8 GiB, dan dua jendela.](pusat-kontrol-gelap.png) | ![Android dijeda. RAM 827 MiB dan nol jendela.](pusat-kontrol-terang.png) |
+| ![Kartu tema gelap dengan status Android berjalan, RAM, dan dua jendela.](pusat-kontrol-gelap.png) | ![Kartu tema terang dengan status Android berjalan, RAM, dan dua jendela.](pusat-kontrol-terang.png) |
 
 ## Tata letak
 
@@ -21,8 +21,11 @@ Versi ini mengikuti dimensi Pusat Kontrol Bayu. Panel menjadi induk popup, memak
 
 ## Integrasi shell
 
-Perubahan [renderer DBusMenu Bayu](../../../contrib/bayu/refresh-open-tray-menu.patch) memperbarui label pada menu standar yang sudah terbuka. Uji terisolasi memverifikasi bahwa jumlah jendela berubah dari 1 menjadi 2 di popup yang sama dan pengambilan sampel berhenti saat popup ditutup.
+Terapkan kedua patch berurutan pada sumber Bayu 0.3.6. [Sumber renderer Bayu](https://github.com/igos-nusantara/bayu/blob/be7501a728ad47122ebc081aec1b4a6ded9d81a4/components/bayu-compositor/src/shell/statusbar/dbus_menu_popup.cpp)
 
-Patch memakai sinyal standar `ItemsPropertiesUpdated` dan disiapkan terhadap sumber Bayu 0.3.6 yang dipakai IGN. [Sumber renderer Bayu](https://github.com/igos-nusantara/bayu/blob/be7501a728ad47122ebc081aec1b4a6ded9d81a4/components/bayu-compositor/src/shell/statusbar/dbus_menu_popup.cpp)
+1. [Pembaruan label DBusMenu](../../../contrib/bayu/refresh-open-tray-menu.patch) membuat menu standar bereaksi terhadap sinyal `ItemsPropertiesUpdated`.
+2. [Kartu ringkasan tray native](../../../contrib/bayu/native-tray-summary-card.patch) memberi Bayu komponen popup berinduk pada panel. Klik utama membuka kartu untuk penyedia yang mengekspor metadata ringkasan. Klik kanan memakai menu standar.
 
-Kartu tiga kolom memerlukan renderer popup tambahan di shell Bayu. Gunakan popup yang berinduk pada panel untuk menguji posisi di dekat tepi layar dan pada beberapa skala. Gunakan satu urutan fokus untuk kedua tombol dan uji semua status di kedua tema.
+Lapis Manager mengiklankan judul kartu pada properti `x-bayu-summary-title` di root DBusMenu. Baris yang diberi peran `status`, tiga `metric`, `primary`, dan `secondary` membentuk kartu. Metrik mengirim judul dan nilai sebagai properti terpisah. Status menggunakan label standar dan `x-bayu-summary-tone` untuk warna. Host meneruskan aksi sebagai peristiwa `clicked` dan siklus popup sebagai `opened` serta `closed`. Bayu memakai menu standar jika metadata kartu kurang lengkap.
+
+Uji renderer terisolasi memverifikasi bahwa jumlah jendela berubah dari 1 menjadi 2 di popup yang sama. Esc menutup popup dan kedua tombol meneruskan aksi ke Manager. Pengambilan sampel berhenti ketika popup ditutup atau host putus dari D-Bus.

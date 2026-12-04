@@ -34,6 +34,10 @@ constexpr char androidUnit[] = "/org/freedesktop/systemd1/unit/lapis_2dandroid_2
 constexpr char androidService[] = "lapis-android.service";
 constexpr char cgroupRoot[] = "/sys/fs/cgroup";
 constexpr char windowDebug[] = "org.bayu.WindowDebug1";
+constexpr char summaryTitle[] = "x-bayu-summary-title";
+constexpr char summaryRole[] = "x-bayu-summary-role";
+constexpr char summaryReading[] = "x-bayu-summary-value";
+constexpr char summaryTone[] = "x-bayu-summary-tone";
 
 using Icon = std::tuple<int32_t, int32_t, std::vector<uint8_t>>;
 using ToolTip = std::tuple<std::string, std::vector<Icon>, std::string, std::string>;
@@ -207,7 +211,7 @@ private:
                 });
                 if (!m_liveHost.empty()) {
                     for (std::size_t i = 0; i < summaryRows.size(); ++i)
-                        m_liveLabels[i] = summaryLabel(summaryRows[i]);
+                        m_liveValues[i] = summaryValue(summaryRows[i]);
                     m_liveTimer.start(1s);
                 }
             } else if (name == "closed" && sender == m_liveHost) {
@@ -268,16 +272,32 @@ private:
             m_history.points().back().values[static_cast<std::size_t>(Metric::Cpu)];
     }
 
-    std::string summaryLabel(int32_t id) const
+    std::string summaryValue(int32_t id) const
     {
         switch (id) {
         case State: return stateLabel();
-        case Cpu: return "CPU · " + (m_cpu && m_counters.state == MonitorState::Running ?
-            formatMonitorNumber(*m_cpu, 2) + " inti" : "—");
-        case Memory: return "RAM · " + (m_counters.memoryBytes ?
-            formatMonitorBytes(static_cast<double>(*m_counters.memoryBytes)) : "—");
-        case Windows: return "Jendela Android · " + (m_runtime.status().state == RuntimeState::Stopped ? "0" :
-            m_androidWindows ? std::to_string(*m_androidWindows) : "—");
+        case Cpu: return m_cpu && m_counters.state == MonitorState::Running ?
+            formatMonitorNumber(*m_cpu, 2) + " inti" : "—";
+        case Memory: return m_counters.memoryBytes ?
+            formatMonitorBytes(static_cast<double>(*m_counters.memoryBytes)) : "—";
+        case Windows: return m_runtime.status().state == RuntimeState::Stopped ? "0" :
+            m_androidWindows ? std::to_string(*m_androidWindows) : "—";
+        default: return {};
+        }
+    }
+
+    VariantMap summaryProperties(int32_t id, const std::string& value) const
+    {
+        switch (id) {
+        case State: {
+            const auto state = m_runtime.status().state;
+            const auto tone = m_runtime.busy() ? "neutral" : m_runtime.hasError() ? "error" :
+                state == RuntimeState::Running ? "active" : state == RuntimeState::Frozen ? "paused" : "neutral";
+            return {{"label", value}, {summaryTone, std::string(tone)}};
+        }
+        case Cpu: return {{"label", "CPU · " + value}, {summaryReading, value}};
+        case Memory: return {{"label", "RAM · " + value}, {summaryReading, value}};
+        case Windows: return {{"label", "Jendela Android · " + value}, {summaryReading, value}};
         default: return {};
         }
     }
@@ -288,11 +308,11 @@ private:
             return;
         UpdatedMenuItems updated;
         for (std::size_t i = 0; i < summaryRows.size(); ++i) {
-            const auto label = summaryLabel(summaryRows[i]);
-            if (label == m_liveLabels[i])
+            const auto value = summaryValue(summaryRows[i]);
+            if (value == m_liveValues[i])
                 continue;
-            m_liveLabels[i] = label;
-            updated.emplace_back(summaryRows[i], VariantMap{{"label", label}});
+            m_liveValues[i] = value;
+            updated.emplace_back(summaryRows[i], summaryProperties(summaryRows[i], value));
         }
         if (!updated.empty())
             m_menu.emitSignal("ItemsPropertiesUpdated", updated, RemovedMenuProperties{});
@@ -324,12 +344,24 @@ private:
         const auto entry = [&](std::string label, std::string icon, bool enabled = true, bool visible = true) {
             properties = {{"label", label}, {"icon-name", icon}, {"enabled", enabled}, {"visible", visible}};
         };
+        const auto metric = [&](const char* title, const char* icon) {
+            properties = summaryProperties(id, summaryValue(id));
+            properties.emplace("icon-name", std::string(icon));
+            properties.emplace("enabled", false);
+            properties.emplace(summaryRole, std::string("metric"));
+            properties.emplace(summaryTitle, std::string(title));
+        };
         switch (id) {
-        case Root: properties = {{"children-display", std::string("submenu")}}; break;
-        case State: entry(summaryLabel(id), "phone-symbolic", false); break;
-        case Cpu: entry(summaryLabel(id), "cpu-symbolic", false); break;
-        case Memory: entry(summaryLabel(id), "ram-symbolic", false); break;
-        case Windows: entry(summaryLabel(id), "view-grid-symbolic", false); break;
+        case Root: properties = {{"children-display", std::string("submenu")}, {summaryTitle, std::string("Lapis Manager")}}; break;
+        case State:
+            properties = summaryProperties(id, summaryValue(id));
+            properties.emplace("icon-name", std::string("phone-symbolic"));
+            properties.emplace("enabled", false);
+            properties.emplace(summaryRole, std::string("status"));
+            break;
+        case Cpu: metric("CPU", "cpu-symbolic"); break;
+        case Memory: metric("RAM", "ram-symbolic"); break;
+        case Windows: metric("Jendela", "view-grid-symbolic"); break;
         case Separator: properties = {{"type", std::string("separator")}}; break;
         case Start: entry("Mulai Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Start), m_runtime.status().state == RuntimeState::Stopped); break;
@@ -337,8 +369,14 @@ private:
             m_runtime.canPerform(RuntimeAction::Freeze), m_runtime.status().state == RuntimeState::Running); break;
         case Resume: entry("Lanjutkan Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Resume), m_runtime.status().state == RuntimeState::Frozen); break;
-        case Open: entry("Buka Lapis Manager", "window-new-symbolic"); break;
-        case Quit: entry("Quit App", "application-exit-symbolic"); break;
+        case Open:
+            entry("Buka Lapis Manager", "window-new-symbolic");
+            properties.emplace(summaryRole, std::string("primary"));
+            break;
+        case Quit:
+            entry("Quit App", "application-exit-symbolic");
+            properties.emplace(summaryRole, std::string("secondary"));
+            break;
         }
         if (!names.empty())
             std::erase_if(properties, [&](const auto& item) {
@@ -389,7 +427,7 @@ private:
     std::optional<MethodCall> m_prepare;
     std::string m_liveHost;
     NameWatch m_liveHostWatch;
-    std::array<std::string, summaryRows.size()> m_liveLabels;
+    std::array<std::string, summaryRows.size()> m_liveValues;
     PendingCall m_cgroupRequest;
     PendingCall m_windowsRequest;
     std::filesystem::path m_cgroup = std::filesystem::path(cgroupRoot) / "machine.slice" / androidService;
