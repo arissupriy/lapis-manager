@@ -15,6 +15,7 @@
 #include "base/timer.h"
 #include "monitor_metrics.h"
 #include "runtime_controller.h"
+#include "tray_notification.h"
 #include "tray_windows.h"
 
 namespace {
@@ -47,17 +48,18 @@ using UpdatedMenuItems = std::vector<std::tuple<int32_t, VariantMap>>;
 using RemovedMenuProperties = std::vector<std::tuple<int32_t, std::vector<std::string>>>;
 
 enum MenuId : int32_t {
-    Root, State, Cpu, Memory, Windows, Separator, Start, Pause, Resume, Open, Quit,
+    Root, State, Cpu, Memory, Windows, Separator, LiveMonitor, Start, Pause, Resume, Open, Quit,
 };
 
 constexpr std::array summaryRows{State, Cpu, Memory, Windows};
+constexpr auto monitorDuration = 30s;
 
 class Tray
 {
 public:
     Tray(EventLoop& loop, Connection& session, std::string program)
         : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop),
-          m_summaryTimer(&loop), m_liveTimer(&loop),
+          m_summaryTimer(&loop), m_liveTimer(&loop), m_notification(session),
           m_item(&session, itemPath, itemInterface), m_menu(&session, menuPath, menuInterface)
     {
         m_runtime.onChanged = [this] {
@@ -70,10 +72,19 @@ public:
         m_summaryTimer.setSingleShot(true);
         m_summaryTimer.onTimeout = [this] { finishSummary(); };
         m_liveTimer.onTimeout = [this] {
+            if (m_notification.isShowing() && MonitorClock::now() >= m_monitorDeadline)
+                m_notification.close();
+            if (m_liveHost.empty() && !m_notification.isShowing())
+                return;
             sampleCounters();
             readWindows();
             publishSummaryChanges();
         };
+        m_notification.onChanged = [this] {
+            updateSampling();
+            m_menu.emitSignal("LayoutUpdated", ++m_revision, int32_t{Root});
+        };
+        m_notification.onOpen = [this] { openWindow(); };
     }
 
     bool start()
@@ -81,6 +92,7 @@ public:
         if (!publishItem() || !publishMenu())
             return false;
 
+        m_notification.watch();
         m_watcher = m_session.watchName(watcherService, [this](const std::string& owner) {
             if (owner.empty())
                 return;
@@ -212,7 +224,7 @@ private:
                 if (!m_liveHost.empty()) {
                     for (std::size_t i = 0; i < summaryRows.size(); ++i)
                         m_liveValues[i] = summaryValue(summaryRows[i]);
-                    m_liveTimer.start(1s);
+                    updateSampling();
                 }
             } else if (name == "closed" && sender == m_liveHost) {
                 stopLiveSummary();
@@ -222,9 +234,19 @@ private:
 
     void stopLiveSummary()
     {
-        m_liveTimer.stop();
         m_liveHost.clear();
         m_liveHostWatch = {};
+        updateSampling();
+    }
+
+    void updateSampling()
+    {
+        if (!m_liveHost.empty() || m_notification.isShowing()) {
+            if (!m_liveTimer.isActive())
+                m_liveTimer.start(1s);
+            return;
+        }
+        m_liveTimer.stop();
         if (!m_prepare)
             m_windowsRequest.reset();
     }
@@ -252,9 +274,14 @@ private:
             const auto json = reply.value<std::string>();
             m_androidWindows = json ? countTrayAndroidWindows(*json) : std::nullopt;
             publishSummaryChanges();
+            if (m_notification.isShowing())
+                showMonitorReading();
         });
-        if (m_windowsRequest.isNull())
+        if (m_windowsRequest.isNull()) {
             m_androidWindows.reset();
+            if (m_notification.isShowing())
+                showMonitorReading();
+        }
     }
 
     void finishSummary()
@@ -270,6 +297,33 @@ private:
         m_history.record(m_counters, MonitorClock::now());
         m_cpu = m_history.points().empty() ? std::nullopt :
             m_history.points().back().values[static_cast<std::size_t>(Metric::Cpu)];
+    }
+
+    void toggleLiveMonitor()
+    {
+        if (m_notification.isShowing()) {
+            m_notification.close();
+            return;
+        }
+        m_monitorDeadline = MonitorClock::now() + monitorDuration;
+        sampleCounters();
+        showMonitorReading();
+        if (m_notification.isShowing())
+            readWindows();
+    }
+
+    void showMonitorReading()
+    {
+        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(m_monitorDeadline - MonitorClock::now());
+        if (remaining <= 0ms) {
+            m_notification.close();
+            return;
+        }
+        const auto state = m_runtime.hasError() ? "Status Android tidak tersedia" :
+            m_runtime.busy() ? "Memeriksa Android…" : stateLabel();
+        m_notification.show(state + "\nCPU " + summaryValue(Cpu) + " · RAM " +
+            summaryValue(Memory) + "\nJendela Android " + summaryValue(Windows),
+            static_cast<std::int32_t>(remaining.count()));
     }
 
     std::string summaryValue(int32_t id) const
@@ -363,6 +417,10 @@ private:
         case Memory: metric("RAM", "ram-symbolic"); break;
         case Windows: metric("Jendela", "view-grid-symbolic"); break;
         case Separator: properties = {{"type", std::string("separator")}}; break;
+        case LiveMonitor:
+            entry(m_notification.isShowing() ? "Hentikan pantauan" : "Pantau langsung · 30 detik",
+                "utilities-system-monitor-symbolic", m_notification.isAvailable());
+            break;
         case Start: entry("Mulai Android", "media-playback-start-symbolic",
             m_runtime.canPerform(RuntimeAction::Start), m_runtime.status().state == RuntimeState::Stopped); break;
         case Pause: entry("Jeda Android", "media-playback-pause-symbolic",
@@ -388,6 +446,7 @@ private:
     void activate(int32_t id)
     {
         switch (id) {
+        case LiveMonitor: toggleLiveMonitor(); break;
         case Open: openWindow(); break;
         case Start: m_runtime.perform(RuntimeAction::Start); break;
         case Pause: m_runtime.perform(RuntimeAction::Freeze); break;
@@ -412,6 +471,7 @@ private:
 
     void quitManager()
     {
+        m_notification.close();
         Proxy window(&m_session, tray::windowService, tray::windowPath, tray::windowService);
         window.setTimeout(1s);
         window.call("Quit");
@@ -424,6 +484,8 @@ private:
     RuntimeController m_runtime;
     Timer m_summaryTimer;
     Timer m_liveTimer;
+    TrayNotification m_notification;
+    MonitorClock::time_point m_monitorDeadline;
     std::optional<MethodCall> m_prepare;
     std::string m_liveHost;
     NameWatch m_liveHostWatch;
