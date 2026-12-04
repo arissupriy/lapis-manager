@@ -2,6 +2,9 @@
 
 #include "monitor_metrics.h"
 
+#include <algorithm>
+#include <cstdio>
+
 #include <array>
 #include <cerrno>
 #include <charconv>
@@ -134,6 +137,27 @@ MonitorCounters readMonitorCounters(const std::filesystem::path& group)
     if (const auto io = readFile(directory.descriptor, "io.stat"))
         result.io = ioCounters(*io);
     return result;
+}
+
+std::string formatMonitorNumber(double value, int precision)
+{
+    char text[48];
+    std::snprintf(text, sizeof(text), "%.*f", precision, value);
+    std::string formatted(text);
+    std::replace(formatted.begin(), formatted.end(), '.', ',');
+    return formatted;
+}
+
+std::string formatMonitorBytes(double value)
+{
+    constexpr double kiB = 1024.0;
+    constexpr std::array units{"B", "KiB", "MiB", "GiB", "TiB"};
+    std::size_t unit = 0;
+    while (value >= kiB && unit + 1 < units.size()) {
+        value /= kiB;
+        ++unit;
+    }
+    return formatMonitorNumber(value, unit && value < 10.0 ? 1 : 0) + " " + units[unit];
 }
 
 void MonitorHistory::record(const MonitorCounters& counters, MonitorClock::time_point now)

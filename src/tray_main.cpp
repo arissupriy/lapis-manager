@@ -40,7 +40,7 @@ class Tray
 {
 public:
     Tray(EventLoop& loop, Connection& session, std::string program)
-        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop),
+        : m_loop(loop), m_session(session), m_program(std::move(program)), m_runtime(loop), m_summary(&loop),
           m_item(&session, itemPath, itemInterface), m_menu(&session, menuPath, menuInterface)
     {
         m_runtime.onChanged = [this] {
@@ -48,6 +48,14 @@ public:
             m_item.emitSignal("NewToolTip");
             m_item.emitSignal("NewStatus", status());
             m_menu.emitSignal("LayoutUpdated", ++m_revision, int32_t{Root});
+        };
+        m_summary.onFinished = [this](int code, bool crashed) {
+            if (crashed)
+                return;
+            if (code == tray::openFromSummary)
+                openWindow(m_summary.standardOutput());
+            else if (code == tray::quitFromSummary)
+                quitManager();
         };
     }
 
@@ -109,7 +117,7 @@ private:
         m_item.addProperty("ToolTip", [this] {
             return ToolTip{"phone-symbolic", {}, "Lapis Manager", stateLabel()};
         });
-        m_item.addMethod("Activate", [this](int32_t, int32_t) { openWindow(); });
+        m_item.addMethod("Activate", [this](int32_t x, int32_t y) { toggleSummary(x, y); });
         m_item.addMethod("SecondaryActivate", [this](int32_t, int32_t) { openWindow(); });
         m_item.addMethod("ProvideXdgActivationToken", [this](std::string token) { m_token = std::move(token); });
         m_item.addSignal("NewStatus", "s");
@@ -219,9 +227,8 @@ private:
         }
     }
 
-    void openWindow()
+    void openWindow(std::string token)
     {
-        auto token = std::exchange(m_token, {});
         Proxy window(&m_session, tray::windowService, tray::windowPath, tray::windowService);
         window.setTimeout(1s);
         if (window.call("Activate", token))
@@ -232,10 +239,35 @@ private:
             Process::startDetached("/usr/bin/env", {"XDG_ACTIVATION_TOKEN=" + token, m_program});
     }
 
+    void openWindow()
+    {
+        openWindow(std::exchange(m_token, {}));
+    }
+
+    void toggleSummary(int32_t x, int32_t y)
+    {
+        auto token = std::exchange(m_token, {});
+        if (m_summary.isRunning()) {
+            m_summary.terminate();
+            return;
+        }
+        m_summary.start("/usr/bin/env", {"XDG_ACTIVATION_TOKEN=" + token, m_program,
+            tray::summaryArgument, std::to_string(x), std::to_string(y)});
+    }
+
+    void quitManager()
+    {
+        Proxy window(&m_session, tray::windowService, tray::windowPath, tray::windowService);
+        window.setTimeout(1s);
+        window.call("Quit");
+        m_loop.post([this] { m_loop.quit(); });
+    }
+
     EventLoop& m_loop;
     Connection& m_session;
     std::string m_program;
     RuntimeController m_runtime;
+    Process m_summary;
     Object m_item;
     Object m_menu;
     NameWatch m_watcher;

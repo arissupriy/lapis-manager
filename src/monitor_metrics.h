@@ -8,6 +8,7 @@
 #include <deque>
 #include <filesystem>
 #include <optional>
+#include <string>
 
 enum class MonitorState { Unavailable, Stopped, Running, Frozen };
 enum class Metric { Cpu, Memory, Read, Write };
@@ -27,6 +28,8 @@ struct MonitorCounters {
 };
 
 MonitorCounters readMonitorCounters(const std::filesystem::path& group);
+std::string formatMonitorNumber(double value, int precision);
+std::string formatMonitorBytes(double value);
 
 using MonitorClock = std::chrono::steady_clock;
 

@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <utility>
 
 #include "active_apps_view.h"
@@ -33,26 +32,6 @@ constexpr auto secondary = design::Color::SuccessText;
 const std::optional<double>& valueFor(const MonitorPoint& point, Metric metric)
 {
     return point.values[static_cast<std::size_t>(metric)];
-}
-
-std::string decimal(double value, int precision)
-{
-    char text[48];
-    std::snprintf(text, sizeof(text), "%.*f", precision, value);
-    std::string formatted(text);
-    std::replace(formatted.begin(), formatted.end(), '.', ',');
-    return formatted;
-}
-
-std::string bytes(double value)
-{
-    constexpr std::array units{"B", "KiB", "MiB", "GiB", "TiB"};
-    std::size_t unit = 0;
-    while (value >= kiB && unit + 1 < units.size()) {
-        value /= kiB;
-        ++unit;
-    }
-    return decimal(value, unit && value < 10.0 ? 1 : 0) + " " + units[unit];
 }
 
 std::string timeLabel(std::chrono::seconds elapsed)
@@ -352,14 +331,14 @@ void MonitorPage::present(const MonitorCounters& counters)
     const auto read = value(Metric::Read);
     const auto write = value(Metric::Write);
 
-    m_cards[0].value->setText(cpu ? decimal(*cpu, 2) + " inti" : counters.usageUsec ? "Mengukur…" : "—");
-    m_cards[1].value->setText(ram ? bytes(*ram) : "—");
-    m_cards[2].value->setText(read ? "Baca " + bytes(*read) + "/dtk" : "Baca —");
-    m_write->setText(write ? "Tulis " + bytes(*write) + "/dtk" : "Tulis —");
+    m_cards[0].value->setText(cpu ? formatMonitorNumber(*cpu, 2) + " inti" : counters.usageUsec ? "Mengukur…" : "—");
+    m_cards[1].value->setText(ram ? formatMonitorBytes(*ram) : "—");
+    m_cards[2].value->setText(read ? "Baca " + formatMonitorBytes(*read) + "/dtk" : "Baca —");
+    m_write->setText(write ? "Tulis " + formatMonitorBytes(*write) + "/dtk" : "Tulis —");
 
-    m_cards[0].range->setText("0–" + decimal(m_cards[0].graph->updateScale(), 0) + " inti");
-    m_cards[1].range->setText("0–" + bytes(m_cards[1].graph->updateScale()));
-    m_cards[2].range->setText("0–" + bytes(m_cards[2].graph->updateScale()) + "/dtk");
+    m_cards[0].range->setText("0–" + formatMonitorNumber(m_cards[0].graph->updateScale(), 0) + " inti");
+    m_cards[1].range->setText("0–" + formatMonitorBytes(m_cards[1].graph->updateScale()));
+    m_cards[2].range->setText("0–" + formatMonitorBytes(m_cards[2].graph->updateScale()) + "/dtk");
 
     const auto span = points.size() < 2 ? 0s :
         std::chrono::duration_cast<std::chrono::seconds>(points.back().time - points.front().time);
