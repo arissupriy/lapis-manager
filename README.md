@@ -10,7 +10,7 @@ Lapis Manager adalah aplikasi desktop mandiri untuk mengelola LAPIS di IGOS Nusa
 
 | Aplikasi Android | Impor image offline |
 | --- | --- |
-| [![Katalog aplikasi Android dengan pencarian, tombol pintasan, dan tombol buka aplikasi](gallery/screenshots/aplikasi.png)](data/screenshots/aplikasi.png) | [![Impor offline dengan pemilih ZIP System GAPPS dan Vendor MAINLINE](gallery/screenshots/impor-image.png)](data/screenshots/impor-image.png) |
+| [![Katalog aplikasi Android dengan pencarian, tombol pintasan, dan tombol buka aplikasi](gallery/screenshots/aplikasi.png)](gallery/screenshots/aplikasi.png) | [![Impor offline dengan pemilih ZIP System GAPPS dan Vendor MAINLINE](gallery/screenshots/impor-image.png)](gallery/screenshots/impor-image.png) |
 
 Tangkapan layar memakai data demonstrasi. [Lihat galeri lengkap](gallery/screenshots/).
 
