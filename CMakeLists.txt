@@ -42,7 +42,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE LAPIS_MANAGER_VERSION="${PROJ
 target_link_libraries(${PROJECT_NAME} PRIVATE Bayu::Toolkit)
 
 add_executable(lapis-manager-tray
-    src/tray_main.cpp src/tray_notification.cpp src/tray_windows.cpp src/runtime_controller.cpp src/monitor_metrics.cpp)
+    src/tray_main.cpp src/tray_windows.cpp src/runtime_controller.cpp src/monitor_metrics.cpp)
 target_compile_features(lapis-manager-tray PRIVATE cxx_std_20)
 set_target_properties(lapis-manager-tray PROPERTIES CXX_EXTENSIONS OFF)
 target_link_libraries(lapis-manager-tray PRIVATE Bayu::ToolkitBase)
