@@ -8,7 +8,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/json.h"
 #include "design.h"
 #include "ui/clipboard.h"
 #include "ui/combo_box.h"
@@ -136,9 +135,21 @@ AppDetailsDialog::AppDetailsDialog(Window& parent, AppDetailsTarget target)
     windowControls->addStretch();
     m_reloadWindows = design::addButton(*windowControls, "Muat ulang jendela", "view-refresh-symbolic");
     m_reloadWindows->onClicked = [this] { reloadWindows(); };
-    m_windowStatus = addMessage(*windows);
-    m_windows = addOutput(*windows, "Jendela paket di Bayu", 126);
+    m_windows = addOutput(*windows, "Jendela paket di Bayu", 80);
     m_windows->setVisible(false);
+    auto* presets = windows->addChild<Row>();
+    presets->setLayoutHints(design::fillWidth);
+    presets->setSpacing(design::spaceSmall);
+    std::vector<std::string> presetNames;
+    for (const auto& preset : windowSizePresets)
+        presetNames.emplace_back(std::string(preset.label) + " · " + std::to_string(preset.width) +
+            " × " + std::to_string(preset.height));
+    m_preset = presets->addChild<ComboBox>(std::move(presetNames));
+    m_preset->setName("Preset ukuran jendela");
+    m_preset->setLayoutHints({.fillWidth = true, .preferredHeight = 39, .margins = {}});
+    m_applyPreset = design::addButton(*presets, "Terapkan ukuran", "video-display-symbolic", design::ActionTone::Primary);
+    m_applyPreset->onClicked = [this] { applyPreset(); };
+    m_windowStatus = addMessage(*windows);
     windows->setVisible(false);
 
     auto* logs = content->addChild<Column>();
@@ -192,9 +203,13 @@ AppDetailsDialog::AppDetailsDialog(Window& parent, AppDetailsTarget target)
     };
 
     m_process.onFinished = [this](int code, bool crashed) { finished(code, crashed); };
+    m_resizeTimer.setSingleShot(true);
+    m_resizeTimer.onTimeout = [this] { fetchWindows(); };
     m_dialog.onClosed = [this] {
         trace("closed");
         m_windowRequest.reset();
+        m_resizeTimer.stop();
+        m_resize.reset();
         m_readingWindows = false;
     };
     updateActions();
@@ -280,7 +295,7 @@ void AppDetailsDialog::finished(int exitCode, bool crashed)
 
 void AppDetailsDialog::reloadWindows()
 {
-    if (m_command != Command::Idle || m_readingWindows)
+    if (m_command != Command::Idle || m_readingWindows || m_resize)
         return;
     m_windows->setVisible(false);
     status(*m_windowStatus, "Membaca jendela Bayu…");
@@ -295,7 +310,9 @@ void AppDetailsDialog::fetchWindows()
     using namespace bayu::base::dbus;
     auto* session = Connection::session();
     if (!session) {
-        status(*m_windowStatus, "Daftar jendela Bayu belum tersedia.", true);
+        m_openWindows.clear();
+        m_windows->setVisible(false);
+        finishResize("Daftar jendela Bayu belum tersedia.", true);
         return;
     }
     m_readingWindows = true;
@@ -306,39 +323,107 @@ void AppDetailsDialog::fetchWindows()
         if (!m_dialog.window())
             return;
         const auto output = reply.value<std::string>();
-        const auto parsed = output ? bayu::base::json::Value::parse(*output) : std::nullopt;
-        if (!parsed || !parsed->isArray()) {
+        auto parsed = output ? parseBayuWindows(*output, m_appId) : std::nullopt;
+        m_windowOwner = parsed ? reply.message().sender() : std::string{};
+        m_openWindows = parsed ? std::move(*parsed) : std::vector<BayuWindow>{};
+        if (!parsed) {
+            m_windows->setVisible(false);
             trace("windows-unavailable");
-            status(*m_windowStatus, "Daftar jendela Bayu belum tersedia.", true);
-            updateActions();
+            finishResize("Daftar jendela Bayu belum tersedia.", true);
             return;
         }
 
         m_loadedWindows = true;
+        const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+        m_windowProxy = runtime && lapisWindowProxyActive(m_target.cgroup, procRoot, runtime);
         std::string report;
-        for (const auto& window : parsed->toArray()) {
-            if (window["appId"].toString() != m_appId || window["popup"].toBool() || window["dragPreview"].toBool())
-                continue;
+        for (const auto& window : m_openWindows) {
             if (!report.empty())
                 report += '\n';
-            const auto title = window["title"].toString();
-            report += title.empty() ? "Jendela Android" : oneLine(title);
-            if (window["active"].toBool())
+            report += window.title.empty() ? "Jendela Android" : oneLine(window.title);
+            if (window.bounds[2] > 0 && window.bounds[3] > 0)
+                report += " · " + std::to_string(window.bounds[2]) + " × " + std::to_string(window.bounds[3]);
+            if (window.active)
                 report += " · Aktif";
-            else if (!window["visible"].toBool(true))
+            else if (!window.visible)
                 report += " · Di latar";
         }
         const bool available = !report.empty();
         m_windows->setText(std::move(report));
+        m_windows->setLayoutHints({.fillWidth = true, .preferredHeight = m_openWindows.size() == 1 ? 42.0 : 80.0, .margins = {}});
         m_windows->setVisible(available);
-        status(*m_windowStatus, available ? "Cuplikan jendela paket di Bayu." : "Belum ada jendela untuk paket ini.");
         trace("windows-loaded");
-        updateActions();
+        if (!m_resize) {
+            finishResize(!available ? "Belum ada jendela untuk paket ini." :
+                m_openWindows.size() != 1 ? "Preset tersedia saat paket memiliki satu jendela Bayu." :
+                !m_windowProxy ? "Untuk preset, pilih Ikuti aplikasi di Tampilan lalu mulai ulang Android." :
+                !m_openWindows.front().resizable() ? "Kembalikan jendela ke ukuran bebas sebelum menerapkan preset." :
+                "Pilih ukuran untuk jendela ini.");
+            return;
+        }
+        // shortcut: LAPIS 0.6 resolves resize by package. Require task IDs before resizing one of several windows.
+        if (m_windowOwner != m_resize->owner || m_openWindows.size() != 1 ||
+            m_openWindows.front().id != m_resize->id || !m_openWindows.front().resizable() ||
+            !m_windowProxy || !runningSession()) {
+            finishResize("Jendela atau sesi Android berubah. Periksa daftar jendela sebelum mencoba lagi.", true);
+            return;
+        }
+        const auto& target = m_openWindows.front();
+        if (target.matches(m_resize->preset)) {
+            finishResize("Ukuran " + std::string(m_resize->preset.label) + " terverifikasi di Bayu.");
+        } else if (m_resize->checks == 0) {
+            resizeWindow(target);
+        } else if (++m_resize->checks <= 5) {
+            m_resizeTimer.start(500ms);
+        } else {
+            finishResize("Bayu melaporkan " + std::to_string(target.bounds[2]) + " × " +
+                std::to_string(target.bounds[3]) + ". Ukuran preset belum terverifikasi.", true);
+        }
     });
     if (m_windowRequest.isNull()) {
         m_readingWindows = false;
-        status(*m_windowStatus, "Daftar jendela Bayu belum tersedia.", true);
+        m_openWindows.clear();
+        m_windows->setVisible(false);
+        finishResize("Daftar jendela Bayu belum tersedia.", true);
     }
+    updateActions();
+}
+
+void AppDetailsDialog::applyPreset()
+{
+    const auto index = static_cast<std::size_t>(m_preset->currentIndex());
+    if (!m_applyPreset->isEnabled() || index >= windowSizePresets.size())
+        return;
+    m_resize = ResizeRequest{m_openWindows.front().id, m_windowOwner, windowSizePresets[index]};
+    status(*m_windowStatus, "Memeriksa jendela sebelum menerapkan ukuran…");
+    fetchWindows();
+}
+
+void AppDetailsDialog::resizeWindow(const BayuWindow& window)
+{
+    using namespace bayu::base::dbus;
+    Proxy service(Connection::session(), m_resize->owner, windowPath, windowDebug);
+    service.setTimeout(2s);
+    m_windowRequest = service.callAsync("SetWindowBounds", [this](const Reply& reply) {
+        if (!m_dialog.window())
+            return;
+        if (!reply.value<bool>().value_or(false)) {
+            finishResize("Bayu belum dapat mengubah ukuran jendela ini.", true);
+            return;
+        }
+        trace("window-preset-requested");
+        m_resize->checks = 1;
+        status(*m_windowStatus, "Menunggu ukuran baru dari Bayu…");
+        m_resizeTimer.start(500ms);
+    }, window.id, window.bounds[0], window.bounds[1], m_resize->preset.width, m_resize->preset.height);
+    if (m_windowRequest.isNull())
+        finishResize("Bayu belum dapat mengubah ukuran jendela ini.", true);
+}
+
+void AppDetailsDialog::finishResize(std::string message, bool error)
+{
+    m_resize.reset();
+    status(*m_windowStatus, std::move(message), error);
     updateActions();
 }
 
@@ -366,11 +451,15 @@ void AppDetailsDialog::collectLogs()
 
 void AppDetailsDialog::updateActions()
 {
-    const bool idle = m_command == Command::Idle;
+    const bool idle = m_command == Command::Idle && !m_resize;
     const bool running = m_target.session.state == MonitorState::Running;
     m_open->setEnabled(running && idle);
     m_permissions->setEnabled(running && idle);
-    m_reloadWindows->setEnabled(idle && !m_readingWindows);
+    const bool windowIdle = idle && !m_readingWindows;
+    m_reloadWindows->setEnabled(windowIdle);
+    m_preset->setEnabled(windowIdle && running && m_windowProxy && m_openWindows.size() == 1 &&
+        m_openWindows.front().resizable() && m_windowOwner.starts_with(':'));
+    m_applyPreset->setEnabled(m_preset->isEnabled());
     m_logProcess->setEnabled(idle);
     m_readLog->setEnabled(running && idle && !m_logChoices.empty());
     m_copyLog->setEnabled(!m_logs->text().empty());
